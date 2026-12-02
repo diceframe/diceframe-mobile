@@ -12,8 +12,9 @@
  * 上游只在服务端做这件事（Web 端 utils/checkVerdict.ts 只读声明的 code），本端把同表
  * 带在客户端是为了不丢旧存档的等级细分。
  *
- * 等级文案走移动端 df key（上游 `verdict.*` 块当前只有 zh/en 有译文，镜像按约定以英文
- * 补齐，直接复用会让日/德检定卡退回英文）。上游补齐 ja/de 后可整体换回镜像 key。
+ * 等级文案复用上游镜像 `verdict.<code>`（不再另建 df key）：上游本轮只写了 zh/en，
+ * ja/de 经镜像的英文补齐暂时显示英文，上游补上译文后重跑 `scripts/sync-upstream-i18n.mjs`
+ * 即自动生效（补齐是每次重跑现算的，不会固化成英文）。
  */
 import type { CheckResult } from '@/api/types'
 import type { TKey } from '@/i18n/keyset'
@@ -39,15 +40,15 @@ const RANK: Record<CheckVerdictCode, number> = {
   critical_success: 4,
 }
 
-/** 等级 → 文案 key（成功/失败复用上游 key，细分档位是移动端 df key） */
+/** 等级 → 文案 key（全部复用上游镜像的 `verdict.<code>`） */
 const VERDICT_KEYS = {
-  critical_failure: 'dfCheckFumble',
-  failure: 'checkFailure',
-  success: 'checkSuccess',
-  regular_success: 'dfCheckRegularSuccess',
-  hard_success: 'dfCheckHardSuccess',
-  extreme_success: 'dfCheckExtremeSuccess',
-  critical_success: 'dfCheckCritical',
+  critical_failure: 'verdict.critical_failure',
+  failure: 'verdict.failure',
+  success: 'verdict.success',
+  regular_success: 'verdict.regular_success',
+  hard_success: 'verdict.hard_success',
+  extreme_success: 'verdict.extreme_success',
+  critical_success: 'verdict.critical_success',
 } as const satisfies Record<CheckVerdictCode, TKey>
 
 /** 上游 src/compat/verdict_labels.py 的逐字镜像（键已大小写折叠）。 */

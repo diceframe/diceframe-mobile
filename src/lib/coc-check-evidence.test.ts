@@ -79,12 +79,14 @@ describe('CoC 7e 检定证据', () => {
     // 对局是日语（verdict 冻结为「失敗」），界面是英文：等级行依旧读得懂
     expect(cocCheckEvidenceOf(check, en)).toEqual([
       { kind: 'achieved', text: 'Rolled level: Hard success' },
-      { kind: 'opponent', text: 'Opposed: 衛兵 rolled Critical Success' },
+      { kind: 'opponent', text: 'Opposed: 衛兵 rolled Critical success' },
       { kind: 'opponentDice', text: '隠れる · d100=14 / 40%' },
       { kind: 'outcome', text: 'Opposed result: lost' },
     ])
+    // 包装文案 checkAchievedVerdict 有 ja 译文，但等级标签 verdict.* 上游未提供、镜像补英文；
+    // 上游补上 ja 译文后这里应改回「出目の成功度：困難成功」。
     expect(cocCheckEvidenceOf(check, ja).find((row) => row.kind === 'achieved'))
-      .toEqual({ kind: 'achieved', text: '出目の成功度：困難成功' })
+      .toEqual({ kind: 'achieved', text: '出目の成功度：Hard success' })
     // 有难度但没对手：给出服务端要求的阈值行
     expect(cocCheckEvidenceOf({ threshold: 40, roll: 18, difficulty: 'extreme', required_threshold: 8, verdict: 'Failure', verdict_code: 'failure' }, en))
       .toEqual([{ kind: 'required', text: 'This roll needs an Extreme success (≤ 8)' }])

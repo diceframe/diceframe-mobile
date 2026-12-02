@@ -128,12 +128,14 @@ export function checkAccentOf(status: CheckStatus): 'gold-strong' | 'success' | 
   return 'destructive'
 }
 
-/** 检定结论 → 文案 key：成功/失败复用上游 key，大成功/大失败是移动端 df key */
+/** 检定结论 → 文案 key。
+ * 四态全走上游 key：大成功/大失败用 `verdict.critical_*`（与等级行同一份文案，
+ * 不再单建 df key）；ja/de 在上游补 translator 前会显示英文，见 lib/check-verdict.ts。 */
 export function statusLabelKeyOf(
   status: CheckStatus,
-): 'dfCheckCritical' | 'dfCheckFumble' | 'checkSuccess' | 'checkFailure' {
-  if (status === 'critical') return 'dfCheckCritical'
-  if (status === 'fumble') return 'dfCheckFumble'
+): 'verdict.critical_success' | 'verdict.critical_failure' | 'checkSuccess' | 'checkFailure' {
+  if (status === 'critical') return 'verdict.critical_success'
+  if (status === 'fumble') return 'verdict.critical_failure'
   return status === 'success' ? 'checkSuccess' : 'checkFailure'
 }
 

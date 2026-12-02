@@ -187,8 +187,8 @@ describe('checkAccentOf / statusLabelKeyOf', () => {
   })
 
   it('结论 → 文案 key 映射', () => {
-    expect(statusLabelKeyOf('critical')).toBe('dfCheckCritical')
-    expect(statusLabelKeyOf('fumble')).toBe('dfCheckFumble')
+    expect(statusLabelKeyOf('critical')).toBe('verdict.critical_success')
+    expect(statusLabelKeyOf('fumble')).toBe('verdict.critical_failure')
     expect(statusLabelKeyOf('success')).toBe('checkSuccess')
     expect(statusLabelKeyOf('failure')).toBe('checkFailure')
   })
