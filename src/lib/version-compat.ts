@@ -20,17 +20,20 @@
 /**
  * 本 App 能正确对接的最低服务器版本（低于它在连接入口提示升级服务器）。
  *
- * 0.7.0 起以服务端 v3.4.0 为验收基线：ADR-0015 的检定 code（`verdict_code` /
- * `achieved_verdict` / `original_verdict_code`）、席位控制（`players[].control`、
- * `away_control_policy`）、货币 V2（`rule_meta.currency_system`）、扫码登录的配对端点
- * 与房间密码加固（上游 92f91d6e）都到 3.4.0 才齐。
+ * 0.7.0 的下限定在 v3.3.3：本端硬依赖的契约都在这条线以内——席位控制
+ * （`players[].control`、`away_control_policy`）、货币 V2（`rule_meta.currency_system`）、
+ * 结团流程（`run_lifecycle`）、待报价（`pending_purchase_quotes`）、扫码登录的配对端点，
+ * 以及房间密码加固（上游 92f91d6e，已在 v3.3.3 内）。
  *
- * 移动端不做跨版本降级：缺了它们不是"少一个功能"，而是余额显示成基础单位整数、
- * AI 托管席位被当成真人等待、按显示文本判等级把日/德对局的困难成功读成失败——
- * 界面会给出错误的事实。与其在每个读取点写降级分支，不如在入口一次性
- * 报"服务器版本过旧"。升级这里时同步复核 README 与 AGENTS 的兼容说明。
+ * 不抬到 3.4.0：ADR-0015 的 `verdict_code` 确实从 3.4.0 才有，但 3.3.3 服务端仍能给出
+ * 可判定的等级（只发标签文本，`src/lib/check-verdict.ts` 的精确标签表覆盖四语）。
+ * 抬到 3.4.0 只是把一批本来能正常玩的服务器挡在门外，换不来任何可删的兼容代码。
+ *
+ * 移动端不做跨版本降级：缺了上面那些字段不是"少一个功能"，而是余额显示成基础单位
+ * 整数、AI 托管席位被当成真人等待——界面会给出错误的事实。与其在每个读取点写降级分支，
+ * 不如在入口一次性报"服务器版本过旧"。升级这里时同步复核 README 与 AGENTS 的兼容说明。
  */
-export const APP_MIN_SERVER_VERSION = '3.4.0'
+export const APP_MIN_SERVER_VERSION = '3.3.3'
 
 export type ServerCompatStatus = 'ok' | 'app-too-old' | 'server-too-old'
 

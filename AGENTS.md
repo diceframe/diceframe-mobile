@@ -144,12 +144,13 @@ src/
 
 ## 配置版本边界
 
-- **最低服务器版本写死在 `src/lib/version-compat.ts` 的 `APP_MIN_SERVER_VERSION`（当前 3.4.0，验收基线为服务端 v3.4.0）。**
+- **最低服务器版本写死在 `src/lib/version-compat.ts` 的 `APP_MIN_SERVER_VERSION`（当前 3.3.3）。**
   不为旧服务器写降级分支：缺字段时界面会给出错误的事实（余额按基础单位整数显示、
   AI 托管席位被当成真人等待），这比少一个功能糟糕得多。需要新契约就抬高这个常量，
   并同步 README 与本文件；判定不是 `ok` 的一律在连接入口阻断，不存在"版本未知就放行"这条路。
-  抬高底线并不能删掉 `src/lib/check-verdict.ts` 的历史标签表：那是旧存档与自定义运行时
-  兼容（上游 `src/compat/verdict_labels.py` 同样保留），与服务器版本无关。
+  不要随手抬到 3.4.0：`verdict_code` 不是硬依赖（`src/lib/check-verdict.ts` 按上游同表
+  回推精确标签），而 3.3.3 已经包含席位控制、货币 V2、结团、待报价与房间密码加固；
+  抬更高只会把能正常玩的服务器挡在门外，删不掉任何兼容代码。
 - 跟随上游仅支持共享服务商目录 `ai_providers` 与能力级 `*_provider_ref`，不读取旧能力级直填地址或密钥，不恢复旧配置兜底。
 - ASR、OpenAI-compatible / GPT-SoVITS TTS 的可用性须确认引用在目录中存在且服务商地址非空；本地服务商允许空密钥。Edge TTS 与设备系统朗读无需服务商引用。
 - 本地身份统一使用 `shares` + `activeShareGame`，不恢复单份 `share` 持久化或旧迁移函数；API client 的当前请求身份仍按现有会话契约注入。

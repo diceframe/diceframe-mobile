@@ -92,14 +92,15 @@ Expo Web 页面与后端不同源，浏览器会按 CORS 拦截 API/SSE 请求�
 
 - 服务端与 Web 端位于 [diceframe/diceframe](https://github.com/diceframe/diceframe)
 - 后端零改动，移动端通过 REST + SSE 契约连接 DiceFrame 服务端
-- **最低服务器版本 3.4.0**（`src/lib/version-compat.ts` 的 `APP_MIN_SERVER_VERSION`）：
-  以服务端 v3.4.0 为验收基线——ADR-0015 的检定 code、席位控制、货币 V2、扫码登录的
-  配对端点与房间密码加固都到 3.4.0 才齐。移动端不做跨版本降级——
-  低于它、或压根不下发 `server_version` 的服务器，在登录/切换/加入时直接提示升级服务器
+- **最低服务器版本 3.3.3**（`src/lib/version-compat.ts` 的 `APP_MIN_SERVER_VERSION`）：
+  席位控制、货币 V2、结团流程、待报价、扫码登录的配对端点与房间密码加固（上游
+  92f91d6e）都在 3.3.3 以内。没抬到 3.4.0：那里的 `verdict_code` 不是硬依赖，3.3.3
+  只发等级标签文本，本端按与上游 `src/compat/verdict_labels.py` 同表的精确标签回推。
+  移动端不做跨版本降级——低于它、或压根不下发 `server_version` 的服务器，在登录/切换/加入时直接提示升级服务器
 - **分享链接玩家鉴权（服务端 main ≥ 92f91d6e）**：玩家席位只凭 `X-Seat-Token` 请求头认，
   房间密码换到的令牌只走 `X-Room-Token` 请求头；两者按「后端地址 + gameKey」分槽保存在本机
   （`src/lib/seat-credentials.ts`），只发给签发它的那台服务器上的那一局。GM 接管链接形如
-  `#/join?game=…&seat=<凭证>`，只带 uid 的旧接管链接已失效。最低版本 3.4.0 已含
+  `#/join?game=…&seat=<凭证>`，只带 uid 的旧接管链接已失效。最低版本 3.3.3 已含
   92f91d6e，不必再拿版本号区分新旧；没有席位凭证时（尚未入座、或 Owner 代操作）
   仍带 `?user=` 让服务端识别玩家
 - **网络暴露面**：局域网明文 HTTP 是核心场景，但访问密码、设备令牌、会话 Cookie 与

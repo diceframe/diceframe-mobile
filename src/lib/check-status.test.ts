@@ -12,6 +12,8 @@ describe('checkStatusOf', () => {
     expect(checkStatusOf({ verdict: '检定成功' })).toBe('success')
     expect(checkStatusOf({ verdict: 'Success' })).toBe('success')
     expect(checkStatusOf({ verdict: 'Erfolg' })).toBe('success')
+    // 3.3.3 服务端就是这副形状：不带 code、只发引擎的等级标签，按标签表回推后仍是成功
+    expect(checkStatusOf({ verdict: '困难成功' })).toBe('success')
     expect(checkStatusOf({ verdict: '检定失败' })).toBe('failure')
     expect(checkStatusOf({})).toBe('failure')
   })
