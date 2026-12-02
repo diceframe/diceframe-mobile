@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { ApiError, configureApiClient } from './client'
+import { ApiError, configureApiClient, errorMessage } from './client'
 import {
   CONTENT_SYNC_UNSUPPORTED,
   CommitPartialError,
@@ -207,6 +207,10 @@ describe('server_instance_id 取得', () => {
     expect(contentErrorMessage(new ApiError('x', 403, 'SOURCE_NOT_THIS_DEVICE'))).toContain('install id')
     expect(contentErrorMessage(new ApiError('x', 503, 'SERVER_IDENTITY_UNAVAILABLE'))).toContain('实例标识')
     expect(contentErrorMessage(new ApiError('x', 429, undefined, 5))).toContain('5')
+    // 上游本轮也把 PLAN_STALE 收进了 apiErrors（Web 导入语境）：
+    // 非内容流程拿上游文案，内容流程仍拿本机推送文案，两边不得串台。
+    expect(contentErrorMessage(new ApiError('x', 409, 'PLAN_STALE'))).toContain('重新确认')
+    expect(errorMessage(new ApiError('x', 409, 'PLAN_STALE'))).toContain('重新预览')
   })
 })
 

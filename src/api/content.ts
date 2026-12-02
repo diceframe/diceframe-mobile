@@ -405,6 +405,14 @@ async function exportStatusBatch(server: ContentServer, refs: ContentRef[]): Pro
 /**
  * 错误码、预览原因码（reason，锁定项只能保留两份或跳过）与警告码 → 文案键。
  * 服务端码均核对过 upstream 源码（content_modules / character_card_import / lorebook）。
+ *
+ * 上游已把其中一部分收进 apiErrors（PLAN_STALE / DECISION_* / SOURCE_NOT_THIS_DEVICE /
+ * INSTALL_ID_IN_USE / OWNER_REQUIRED / BODY_TOO_LARGE / TOO_MANY_* / ENTRY_TOO_LARGE /
+ * REQUEST_INVALID / KIND_NOT_SUPPORTED / IMPORT_SOURCE_INVALID / SERVER_IDENTITY_UNAVAILABLE），
+ * 但那些文案写的是 Web 导入语境（「使用更小的源文件」「重新预览」）；本端这批码出现在
+ * 本机推送与设备配对流程里，处置动作是分批推送、改选处理方式、重新扫码或吊销旧设备，
+ * 且术语要跟本机的决策按钮（覆盖 / 保留两份 / 跳过）一致，所以不按重复 key 清理
+ * （contentErrorMessage 也先查本表再回退 errorMessage，不会被上游同名 key 抢走）。
  */
 const CONTENT_ERROR_KEYS: Record<string, TKey> = {
   PLAN_STALE: 'dfContentPlanStale',

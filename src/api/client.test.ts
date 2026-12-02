@@ -338,6 +338,13 @@ describe('api()', () => {
     )
   })
 
+  it('上游本轮收录进 apiErrors 的游玩错误码直接生效，不需本端映射', () => {
+    // #896 修了「改写进行中」的 409 从未触发，#984 又补齐了错误码目录
+    expect(errorMessage(new ApiError('x', 409, 'rewrite_in_progress'))).toContain('重写历史回合')
+    expect(errorMessage(new ApiError('x', 409, 'stale_run'))).toContain('对局已重开')
+    expect(errorMessage(new ApiError('x', 403, 'game_room_full'))).toContain('席位已满')
+  })
+
   it('孤注一掷的拒绝与过期错误采用上游业务文案', () => {
     expect(errorMessage(new ApiError('fallback', 403, 'PUSH_FORBIDDEN'))).toContain('只能由该检定的行动者本人')
     expect(errorMessage(new ApiError('fallback', 409, 'PUSH_INVALID_OR_STALE'))).toBe('检定选择已变化，请刷新后重试')
