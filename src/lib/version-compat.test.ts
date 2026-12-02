@@ -55,25 +55,25 @@ describe('serverCompatibility', () => {
 
   it('双向都在区间内 → ok', () => {
     expect(
-      serverCompatibility({ server_version: '2.6.1-beta.1', min_client_version: '0.5.0' }, APP),
+      serverCompatibility({ server_version: '3.4.0-beta.1', min_client_version: '0.5.0' }, APP),
     ).toBe('ok')
     expect(serverCompatibility({ server_version: APP_MIN_SERVER_VERSION }, APP)).toBe('ok')
   })
 
   it('App 低于服务器声明的 min_client_version → app-too-old', () => {
     expect(
-      serverCompatibility({ server_version: '2.6.1', min_client_version: '0.6.0' }, APP),
+      serverCompatibility({ server_version: '3.4.0', min_client_version: '0.6.0' }, APP),
     ).toBe('app-too-old')
   })
 
   it('服务器低于 App 要求的最低版本 → server-too-old', () => {
     expect(serverCompatibility({ server_version: '1.9.13' }, APP)).toBe('server-too-old')
-    // 席位控制与货币 V2 落地于 2.6.1：上一个大版本一样要挡
-    expect(serverCompatibility({ server_version: '2.6.0' }, APP)).toBe('server-too-old')
+    // 验收基线 v3.4.0：上一个正式版（3.3.3）没有 ADR-0015 的 verdict_code，一样要挡
+    expect(serverCompatibility({ server_version: '3.3.3' }, APP)).toBe('server-too-old')
   })
 
   it('服务器只下发 server_version 时跳过 App 侧检查', () => {
-    expect(serverCompatibility({ server_version: '2.6.1' }, APP)).toBe('ok')
+    expect(serverCompatibility({ server_version: '3.4.0' }, APP)).toBe('ok')
   })
 
   it('两侧同时不满足时优先报 App 过旧', () => {

@@ -51,7 +51,8 @@ export function hasNewRound(
  *
  * GM 准备结团时对局 state 仍停在 active_action / paused，但服务端中间件已拒收全部写请求
  * （409 RUN_READ_ONLY），只看 state 会把输入框留给玩家白白提交，必须同时看 run_lifecycle。
- * 3.0 之前的服务端没有结团流程、也不下发该字段，缺省即进行中，与上游默认 {status:'playing'} 一致。
+ * 最低服务器版本（3.4.0）已含结团流程，但旧存档的投影里仍可能没有 `run_lifecycle`，
+ * 缺省即进行中，与上游默认 {status:'playing'} 一致。
  */
 export type RunReadOnly = 'preparing' | 'ended' | null
 
