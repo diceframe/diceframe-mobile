@@ -3229,6 +3229,94 @@ export interface ContentListResponse {
   server_instance_id?: string
 }
 
+// ---- 荣誉殿堂（GET /honors、GET /honors/wall）----
+// 契约来源是上游 frontend-v2/src/api/honors.ts（不在上游 types.ts 里），与内容同步类型
+// 同样的做法：整段手抄到扩展段，字段名与语义保持上游原样。
+/** 徽章的本地化文案 { 'zh-CN': …, en: …, ja: … }；缺语言时由端上按界面语言回退 */
+export type HonorsLocalizedText = Record<string, string>
+
+/** 徽章外形（决定纪念铭牌轮廓）；服务端可能扩展新值 */
+export type HonorsBadgeShape = 'shield' | 'diamond' | 'coin' | 'wax-seal' | 'hexagon' | 'compass' | string
+
+export interface HonorsBadgeDefinition {
+  id: string
+  category?: string
+  shape: HonorsBadgeShape
+  /** listed = 荣誉墙逐张展示；counter = 只统计点亮人数 */
+  wall_mode: 'listed' | 'counter' | string
+  theme: string
+  craft?: HonorsLocalizedText
+  name: HonorsLocalizedText
+  subtitle?: HonorsLocalizedText
+  description?: HonorsLocalizedText
+  obtain_hint?: HonorsLocalizedText
+  image_url?: string
+  mask_url?: string
+  /** true 时只有已获得才进入图鉴 */
+  hide_when_locked?: boolean
+}
+
+/** 本机点亮的铭牌。token 只发给房主设备，本端不展示也不缓存。 */
+export interface HonorsActiveCredential {
+  id: string
+  name: string
+  badges: string[]
+  editions?: Record<string, number>
+  owner_uid?: string
+  iat?: number
+  note?: string
+  featured_badge_id?: string
+  activated_at?: number
+}
+
+export interface HonorsStateResponse {
+  ok: boolean
+  catalog: HonorsBadgeDefinition[]
+  active: HonorsActiveCredential | null
+  /** false 时社区荣誉墙只显示本机记录（远程未配置） */
+  remote_configured: boolean
+  redeem_url: string
+  warning?: string
+}
+
+export interface HonorsWallItem {
+  id: string
+  name: string
+  badges: string[]
+  editions?: Record<string, number>
+  featured_badge_id?: string
+  is_self?: boolean
+}
+
+/** 官网正在发放的活动兑换码；只读展示，兑换在官网完成 */
+export interface HonorsPublicCampaign {
+  slug: string
+  badge_id: string
+  badge_ids: string[]
+  code: string
+  title_zh: string
+  title_en: string
+  summary_zh: string
+  summary_en: string
+  /** Unix 秒；null 表示不过期 */
+  expires_at: number | null
+}
+
+export interface HonorsWallResponse {
+  ok: boolean
+  source: 'remote' | 'offline' | string
+  reason?: string
+  page: number
+  limit: number
+  total: number
+  items: HonorsWallItem[]
+  counters: Record<string, number>
+  catalog: HonorsBadgeDefinition[]
+  revoked: string[]
+  campaigns: HonorsPublicCampaign[]
+}
+
+
 /**
  * POST /games/{key}/checks/{id}/push/{op} 的响应（上游 Web 只读 ok/error，未建类型）。
  * 没有待决项时服务端会顺带推进本轮，并把回合载荷（叙事等）合并进同一响应，
