@@ -14,6 +14,7 @@ import {
 
 const en = i18n.getFixedT('en') as unknown as T
 const ja = i18n.getFixedT('ja') as unknown as T
+const de = i18n.getFixedT('de') as unknown as T
 
 describe('检定等级 code', () => {
   it('只认服务端 code，不做子串猜测', () => {
@@ -32,12 +33,14 @@ describe('检定等级 code', () => {
   })
 
   it('结论按 code 而非显示语言：日/德对局的成功不会被读成失败', () => {
-    // ja 的 verdict.* 上游尚未提供，镜像按约定补英文；上游补译文后此处应改回「困難成功」。
-    expect(verdictText('hard_success', ja)).toBe('Hard success')
+    // 上游 #1012 补齐 ja/de/ru 的 verdict 译文后，等级标签不再退回英文
+    expect(verdictText('hard_success', ja)).toBe('困難成功')
     expect(verdictText('critical_failure', en)).toBe('Critical failure')
     // 旧服务端没有 code 时仍按中文标签出界面文案，非中文自定义运行时的散文原样保留。
     expect(verdictText('极难成功', en)).toBe('Extreme success')
-    expect(verdictText('大成功', ja)).toBe('Critical success')
+    expect(verdictText('大成功', ja)).toBe('大成功')
+    expect(verdictText('extreme_success', de)).toBe('Extremer Erfolg')
+    expect(verdictText('critical_failure', de)).toBe('Kritischer Fehlschlag')
     expect(verdictText('运气用尽了', en)).toBe('运气用尽了')
     expect(verdictText('', en)).toBe('')
   })
