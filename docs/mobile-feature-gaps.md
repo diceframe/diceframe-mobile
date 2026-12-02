@@ -1,6 +1,6 @@
 # 移动端功能差异清单
 
-本轮对齐上游正式版 [`v3.4.0`](https://github.com/diceframe/diceframe/releases/tag/v3.4.0)（`7ee5c2fb`），契约与文案镜像另同步至 main `65e8a027`；此前的功能审计基线为 `a2e7e2f6` 与 `d843f7a4`（v3.3.3）。翻译 key 是否引用只能作为查找线索，不代表功能覆盖率。
+本轮对齐上游正式版 [`v3.4.0`](https://github.com/diceframe/diceframe/releases/tag/v3.4.0)（`7ee5c2fb`），契约与文案镜像另同步至 main `1ff60f2d`；此前的功能审计基线为 `a2e7e2f6` 与 `d843f7a4`（v3.3.3）。对齐到 v3.4.0 不等于把最低服务器版本抬到 3.4.0，底线取 3.3.3，理由见下面的发版段。翻译 key 是否引用只能作为查找线索，不代表功能覆盖率。
 
 ## 本轮对齐（上游 v3.4.0 及 main 65e8a027）
 
@@ -16,7 +16,8 @@
 
 - 四语文案镜像重拷至上游 main（zh/en 各 +96 行、ja/de 各 +110 行）。ja/de 的英文补齐数从 640 降到 633，正好少 7 个 —— 就是 `verdict` 的 7 个 key 换上了真译文（`messages.test.ts` 的四语 key 一致用例由补齐机制保证，不能用来证明上游翻译齐了）。
 - 等级标签在 ja/de 界面恢复母语：`verdict.hard_success` 显示「困難成功」/「Schwerer Erfolg」，测试断言同步改回，并补了 de 的两条（原先只验了 ja）。
-- 未跟进：`types.ts` 镜像仍停在 `65e8a027`。上游此后的增量（`gm_title`、战斗目标 `zones`、`tts_provider` 新增 `local-kokoro` 与 `TtsVoiceArchetype`）按上面的口径另行对齐；其中 `local-kokoro` 会让本端 TTS 可用性判定把新服务商当成未配置，属功能项而非镜像项。
+- `types.ts` 镜像已重拷至上游 main（整文件重拷 + 还原扩展段，镜像段与上游逐字一致）：新增 `gm_title`（5 个接口）、战斗目标 `zones`、`TtsVoiceArchetype` 与 `TtsVoiceCatalog.archetypes`，均为上游可选字段，本端无行为改动。
+- `local-kokoro`（上游 v3.4.0 新增的服务端朗读引擎）：此前 `serverTtsAvailable` 只认 edge-tts / openai-compatible / gpt-sovits，服务端选了本机 Kokoro 时本端会把它当成「未配置」，`ttsEnabled` 为 false，服务器朗读入口直接消失。现在它与 Edge 归为同一类——不依赖服务商引用（上游 `config_with_resolved_api_refs` 只在引用缺失时降级 openai-compatible / gpt-sovits，仍不动 local-kokoro；管理页选它时会清空 `tts_provider_ref`）。公开 `/api/config` 不暴露本地模型的下载状态，所以模型没装好时仍会在合成请求处报错，本端不假装能提前知道。
 
 ## 发版：0.7.0 正式版
 

@@ -79,6 +79,13 @@ describe('serverTtsAvailable', () => {
     expect(serverTtsAvailable({ tts_provider: 'edge-tts', ai_providers: [] })).toBe(true)
   })
 
+  it('本机 Kokoro 不绑服务商也可用（上游 v3.4.0 新增引擎，缺了会被当成未配置）', () => {
+    expect(serverTtsAvailable({ tts_provider: 'local-kokoro', ai_providers: [] })).toBe(true)
+    expect(serverTtsAvailable({ tts_provider: 'local-kokoro' })).toBe(true)
+    // 引用不影响结论：服务端选 local-kokoro 时会把 tts_provider_ref 清空
+    expect(serverTtsAvailable({ tts_provider: 'local-kokoro', tts_provider_ref: '', ai_providers: providers })).toBe(true)
+  })
+
   it('浏览器朗读及未配置引擎不启用服务器朗读', () => {
     expect(serverTtsAvailable({ tts_provider: 'browser', tts_provider_ref: 'local', ai_providers: providers })).toBe(false)
     expect(serverTtsAvailable({})).toBe(false)
