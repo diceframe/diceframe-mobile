@@ -233,9 +233,13 @@ export interface CheckResult {
     opponent_skill?: string
     opponent_threshold?: number
     opponent_roll?: number
+    /** 稳定成功等级 code（check_verdict），不是显示文本。 */
     opponent_verdict?: string
     outcome?: 'win' | 'lose' | 'tie' | string
   }
+  /** 稳定成功等级 code（critical_success / failure / …）。缺省表示未知，见 verdict。 */
+  verdict_code?: string
+  /** 解析时按对局语言冻结的显示文本；不参与任何判断。 */
   verdict?: string
   luck_spend_available?: boolean
   luck_cost?: number | null
@@ -352,10 +356,60 @@ export interface RestLandTerrain {
   required: boolean
 }
 
+/** One spell level a Short Rest may buy back, with what is actually expended. */
+export interface RestRecoverySlotRow {
+  level: number
+  expended: number
+  maximum: number
+}
+
+/** What one Short Rest could give back: a slot budget or a points budget. */
+export interface RestShortRecovery {
+  resource_id: string
+  mode: 'spell_slots' | 'points' | string
+  budget: number
+  uses_left: number
+  max_slot_level?: number
+  slots?: RestRecoverySlotRow[]
+  track?: string
+  spent?: number
+}
+
+/** One timed rite the character could perform (Magical Cunning, Eldritch Master). */
+export interface RitualOption {
+  resource_id: string
+  minutes: number
+  uses_left: number
+  slot_level: number
+  maximum: number
+  expended: number
+  regain: number
+  full_budget: boolean
+}
+
+export interface RulesetRitualOptionsResponse extends JsonObject {
+  ok: boolean
+  code?: string
+  error?: string
+  ritual_options?: RitualOption[]
+}
+
+export interface RulesetRitualResponse extends JsonObject {
+  ok: boolean
+  code?: string
+  error?: string
+  character?: JsonObject
+  revision?: number
+  duration_minutes?: number
+  duplicate?: boolean
+}
+
 /** Long-rest choices this character owns; empty fields mean "nothing to ask". */
 export interface RestOptions {
   land_terrain: RestLandTerrain | null
   free_cast: RestFreeCastSlot[]
+  /** Short-rest recovery budgets; absent when the ruleset declares none. */
+  short_recovery?: RestShortRecovery[]
 }
 
 export interface RulesetRestOptionsResponse extends JsonObject {
@@ -1140,6 +1194,38 @@ export interface RulesetSelectedClassSpells extends JsonObject {
   spellbook_refs?: string[]
 }
 
+export interface RulesetInvocationOptionBind {
+  value: string
+  available: boolean
+  unavailable_reasons?: string[]
+}
+
+export interface RulesetInvocationOption {
+  value: string
+  name?: string
+  source_ref?: string
+  available: boolean
+  unavailable_reasons?: string[]
+  bind_options?: RulesetInvocationOptionBind[]
+}
+
+/** 按职业表计数的选项池（祈唤）：建卡时可能已经有一个名额。 */
+export interface RulesetInvocationChoice {
+  id: string
+  owner: string
+  feature_id: string
+  choice_id: string
+  count: number
+  total: number
+  selected_refs?: unknown[]
+  options: RulesetInvocationOption[]
+  replace?: {
+    count: number
+    drop_options: (string | { ref: string; object_ref?: string })[]
+    add_options: string[]
+  }
+}
+
 export interface RulesetBuilderChoices {
   ability_methods: RulesetAbilityMethodChoice[]
   classes: RulesetChoice[]
@@ -1157,6 +1243,7 @@ export interface RulesetBuilderChoices {
   species_feats: RulesetChoice[]
   species_feat_count: number
   feat_choices: RulesetFeatChoice[]
+  invocation_choices?: RulesetInvocationChoice[]
   class_tools: RulesetChoice[]
   class_tool_count: number
   recommended_base_abilities: Record<string, number>
@@ -1274,6 +1361,48 @@ export interface RulesetRestResponse extends JsonObject {
   party_results?: Array<{ user_id: string; character_name: string; events: JsonObject[] }>
 }
 
+export interface RuleConditionDefinition {
+  id: string
+  name: string
+  summary: string
+  effects: Record<string, unknown>
+}
+
+/** Grid footprint in cells (workplan §6.14). Defaults to 1×1 when omitted. */
+export interface RulesetGridFootprint {
+  w: number
+  h: number
+}
+
+/** One actor's authoritative grid cell; coordinates are cells, never pixels. */
+export interface RulesetSpatialPosition {
+  x: number
+  y: number
+  footprint?: RulesetGridFootprint
+}
+
+/** A blocking wall segment in cell space (anchor-to-anchor straight moves). */
+export interface RulesetGridWall {
+  x0: number
+  y0: number
+  x1: number
+  y1: number
+}
+
+/**
+ * The board snapshot the server attaches to a grid combat (workplan §6.14).
+ * Absent in theater/zone; the client must never invent one.
+ */
+export interface RulesetGridBoard {
+  id: string
+  width: number
+  height: number
+  cell_size: number
+  distance_metric: string
+  walls?: RulesetGridWall[]
+  scene_revision?: number
+}
+
 export interface RulesetCombatTarget {
   actor_id: string
   kind: 'player' | 'enemy'
@@ -1282,6 +1411,10 @@ export interface RulesetCombatTarget {
   hp: number
   max_hp: number
   position: number
+  /** Grid mode only: the combat-owned cell. Theater keeps `position`. */
+  spatial_position?: RulesetSpatialPosition | null
+  /** Grid mode only: which module owns this token's coordinates (§6.10). */
+  position_authority?: 'combat' | 'scene' | string
   /** Server-projected death state; clients must not infer it from hp === 0. */
   is_dead?: boolean
   armor_class?: number
@@ -1310,6 +1443,8 @@ export interface RulesetCombatWeapon extends JsonObject {
   attack_id?: string
   damage: string
   damage_two_handed?: string
+  // 徒手打击的档案带这个标记：它决定攻击面板是否给出 Grapple / Shove 两个选项。
+  unarmed?: boolean
   damage_type?: string
   range?: number
   thrown_range?: number
@@ -1358,6 +1493,8 @@ export interface RulesetCombatAction extends JsonObject {
   expected_version: number
   weapons?: RulesetCombatWeapon[]
   spells?: RulesetCombatSpell[]
+  /** Rogue Cunning Strike: unlocked effects, their dice price, and the pool. */
+  cunning_strike?: RulesetCunningStrikeMenu
   /** Server-projected items this actor may legally activate right now. */
   items?: RulesetActivatableItem[]
   /** GM-only random treasure tables; the server rolls, the client only picks a ref. */
@@ -1373,8 +1510,46 @@ export interface RulesetCombatAction extends JsonObject {
   feature_id?: string
   costs?: RulesetCapabilityCost[]
   requires_target?: boolean
+  /**
+   * The extra value a capability needs beyond its target, with the closed set
+   * of values the server will accept. The client picks from `options` and
+   * never invents one: the same declaration is enforced on submit.
+   */
+  payload?: RulesetCapabilityPayload
+  /** Position-targeted capabilities: how far the origin may be, and (moving an existing zone) how far it may travel. */
+  target_kind?: string
+  origin_limit_ft?: number
+  origin_move_limit_ft?: number
+  /** True when the capability is only legal while a shape is active. */
+  requires_active_form?: boolean
   /** Declared only for actions whose roll can still spend a Lucky point. */
   lucky_advantage_available?: boolean
+}
+
+/** One payload kind, the intent field that carries it, and its legal values. */
+export interface RulesetCapabilityPayload extends JsonObject {
+  kind: 'form' | 'slot_level' | 'uses'
+  /** Intent key for the chosen value (e.g. `form_ref`); the server owns it. */
+  field: string
+  options: Array<{ ref: string; name: string; cr: string }> | number[]
+}
+
+/**
+ * Cunning Strike menu the server projects on an attack row.
+ *
+ * `dice` is this level's Sneak Attack pool; `count` is how many effects one
+ * attack may carry (two from 11th level). The panel uses both to refuse an
+ * over-budget combination before submitting — the server re-checks anyway.
+ */
+export interface RulesetCunningStrikeMenu extends JsonObject {
+  /** False once this turn's Sneak Attack is spent: the pool below is moot. */
+  available: boolean
+  effects: string[]
+  count: number
+  costs: Record<string, number>
+  dice: number
+  /** Display names from the bundle locale; the panel falls back to its own. */
+  names?: Record<string, string>
 }
 
 export interface RulesetActivatableItem {
@@ -1605,9 +1780,15 @@ export interface RulesetGameplayView {
     current_actor_id: string
     initiative: string[]
     position_mode: string
+    /** Grid mode only: the board snapshot; absent in theater/zone (§6.14). */
+    board?: RulesetGridBoard | null
+    /** Grid mode only: per-actor authoritative cells keyed by actor_id. */
+    spatial_position?: Record<string, RulesetSpatialPosition>
     economy: Record<string, number | boolean | string>
     reactions: Record<string, number>
     pending_decisions: RulesetPendingDecision[]
+    /** 只有 GM 拿得到：可施加的规则书状态（G16），玩家侧为空数组。 */
+    condition_catalog?: RuleConditionDefinition[]
     actors: RulesetCombatTarget[]
     encounter_instance_id?: string
     encounter_preset_id?: string
@@ -2439,6 +2620,7 @@ export interface AppConfig {
   embedding_local_model_id?: string
   embedding_local_models?: Array<{ id: string; display_name?: string; version?: string; dimension?: number; license?: string; status?: string; error?: string }>
   embedding_model_catalog?: Array<{ id: string; display_name?: string; version?: string; dimension?: number; license?: string; status?: string; size_bytes?: number; error?: string }>
+  embedding_config_revision?: string
   embedding_model?: string
   embedding_max_input?: number
   embedding_status?: {
@@ -2778,6 +2960,15 @@ export interface BotBindTokenResponse {
   error?: string
 }
 
+/**
+ * 上游 #882 起 luck_resolver 同时写入 `original_verdict_code`（改判前的稳定等级 code），
+ * Web 端只类型化了 `original_verdict`（按对局语言冻结的显示文本）。
+ * 移动端运气待决卡要按**界面语言**出文案，因此优先读 code，文本只作旧服务端兜底。
+ */
+export interface CheckResult {
+  original_verdict_code?: string
+}
+
 // ---- 移动端独有接口 ----
 
 /** GET /games/{key}/run-story：只消费当前身份可见的已结算尾声。 */
@@ -3037,6 +3228,94 @@ export interface ContentListResponse {
   next_cursor: string | null
   server_instance_id?: string
 }
+
+// ---- 荣誉殿堂（GET /honors、GET /honors/wall）----
+// 契约来源是上游 frontend-v2/src/api/honors.ts（不在上游 types.ts 里），与内容同步类型
+// 同样的做法：整段手抄到扩展段，字段名与语义保持上游原样。
+/** 徽章的本地化文案 { 'zh-CN': …, en: …, ja: … }；缺语言时由端上按界面语言回退 */
+export type HonorsLocalizedText = Record<string, string>
+
+/** 徽章外形（决定纪念铭牌轮廓）；服务端可能扩展新值 */
+export type HonorsBadgeShape = 'shield' | 'diamond' | 'coin' | 'wax-seal' | 'hexagon' | 'compass' | string
+
+export interface HonorsBadgeDefinition {
+  id: string
+  category?: string
+  shape: HonorsBadgeShape
+  /** listed = 荣誉墙逐张展示；counter = 只统计点亮人数 */
+  wall_mode: 'listed' | 'counter' | string
+  theme: string
+  craft?: HonorsLocalizedText
+  name: HonorsLocalizedText
+  subtitle?: HonorsLocalizedText
+  description?: HonorsLocalizedText
+  obtain_hint?: HonorsLocalizedText
+  image_url?: string
+  mask_url?: string
+  /** true 时只有已获得才进入图鉴 */
+  hide_when_locked?: boolean
+}
+
+/** 本机点亮的铭牌。token 只发给房主设备，本端不展示也不缓存。 */
+export interface HonorsActiveCredential {
+  id: string
+  name: string
+  badges: string[]
+  editions?: Record<string, number>
+  owner_uid?: string
+  iat?: number
+  note?: string
+  featured_badge_id?: string
+  activated_at?: number
+}
+
+export interface HonorsStateResponse {
+  ok: boolean
+  catalog: HonorsBadgeDefinition[]
+  active: HonorsActiveCredential | null
+  /** false 时社区荣誉墙只显示本机记录（远程未配置） */
+  remote_configured: boolean
+  redeem_url: string
+  warning?: string
+}
+
+export interface HonorsWallItem {
+  id: string
+  name: string
+  badges: string[]
+  editions?: Record<string, number>
+  featured_badge_id?: string
+  is_self?: boolean
+}
+
+/** 官网正在发放的活动兑换码；只读展示，兑换在官网完成 */
+export interface HonorsPublicCampaign {
+  slug: string
+  badge_id: string
+  badge_ids: string[]
+  code: string
+  title_zh: string
+  title_en: string
+  summary_zh: string
+  summary_en: string
+  /** Unix 秒；null 表示不过期 */
+  expires_at: number | null
+}
+
+export interface HonorsWallResponse {
+  ok: boolean
+  source: 'remote' | 'offline' | string
+  reason?: string
+  page: number
+  limit: number
+  total: number
+  items: HonorsWallItem[]
+  counters: Record<string, number>
+  catalog: HonorsBadgeDefinition[]
+  revoked: string[]
+  campaigns: HonorsPublicCampaign[]
+}
+
 
 /**
  * POST /games/{key}/checks/{id}/push/{op} 的响应（上游 Web 只读 ok/error，未建类型）。

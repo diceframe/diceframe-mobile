@@ -25,7 +25,7 @@ import EventSource from 'react-native-sse'
 import { buildPlaySseUrl, errorMessage } from '@/api/client'
 import { requestSseTicket } from '@/api/games'
 
-export type GameSseEffect = 'baseline' | 'narration-delta' | 'narration-reset' | 'story-update' | 'refresh'
+export type GameSseEffect = 'baseline' | 'narration-delta' | 'narration-reset' | 'story-update' | 'refresh' | 'ignore'
 
 export interface GameSsePayload {
   type?: string
@@ -60,7 +60,7 @@ export function parseRevocation(data: string | null | undefined): SseRevocation 
 }
 
 export interface GameStreamHandlers {
-  /** effect 为 refresh 时由调用方做完整 REST 刷新 */
+  /** effect 为 refresh 时由调用方做完整 REST 刷新；ignore 表示该事件与本端无关（只推进游标） */
   onEvent: (effect: GameSseEffect, payload: GameSsePayload, cursor: string) => void
   onStatusChange: (status: StreamStatus) => void
   /** 票据/连接失败等无法恢复的错误（已自动降级，供 UI 提示） */
@@ -83,6 +83,10 @@ export function gameSseEffect(payload: GameSsePayload | null): GameSseEffect {
   if (type === 'narration_reset') return 'narration-reset'
   // 角色对话模式：生成中下发整份剧情快照（替换而非追加），见 lib/story
   if (type === 'story_update') return 'story-update'
+  // 战术场景是 Web 专有的 GM 编辑面，本端没有任何棋盘可渲染；上游 Web 同样把它当
+  // 「不携带 useGame 数据」跳过。不忽略的话，GM 在 Web 上每挪一格、每画一堵墙都会
+  // 触发本端一次整局 REST 刷新。
+  if (type === 'tactical_scene_updated') return 'ignore'
   return 'refresh'
 }
 

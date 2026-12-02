@@ -1,8 +1,18 @@
 # 移动端功能差异清单
 
-本轮对齐上游正式版 [`v3.3.3`](https://github.com/diceframe/diceframe/releases/tag/v3.3.3)（`d843f7a4`）；此前功能审计基线为 `a2e7e2f6`，四语文案另同步至 `de0656c5`。翻译 key 是否引用只能作为查找线索，不代表功能覆盖率。
+本轮对齐上游正式版 [`v3.4.0`](https://github.com/diceframe/diceframe/releases/tag/v3.4.0)（`7ee5c2fb`），契约与文案镜像另同步至 main `65e8a027`；此前的功能审计基线为 `a2e7e2f6` 与 `d843f7a4`（v3.3.3）。翻译 key 是否引用只能作为查找线索，不代表功能覆盖率。
 
-## 本轮补齐（上游 v3.3.3）
+## 本轮对齐（上游 v3.4.0 及 main 65e8a027）
+
+- 契约与文案镜像：`types.ts` 整文件重拷（+182 行，全为上游新增可选字段），四语文案重拷（各 +342 key）。同步脚本改为拍平**任意**顶层嵌套对象：上游新增 `verdict` 块后，只拍平 `apiErrors` 会把对象原样写进字典，ja/de 还会补成 `[object Object]`；同时容忍错误码目录分批合入造成的 4/6 空格混排，块内再嵌套则直接报错。
+- 检定等级改走 code（上游 #882）：新增 `src/lib/check-verdict.ts`（code 集 + 与上游 `compat/verdict_labels.py` 同表的精确历史标签）。`checkStatusOf` 与检定卡的骰面/对抗等级一律读 `verdict_code`；旧服务端（< 3.4.0）没有 code 时按精确标签回推，回推不出才看骰面标记与字样。此前是从 `verdict` 文本里凑「成功」二字，而 #882 后 `verdict` 是按**对局语言**渲染的显示文本——ja/de 对局会把成功判成失败，配色、震动、骰灵反应全跟着错；`achieved_verdict` / `opposed.opponent_verdict` 也已改成 code，原来只认中文字面量，会直接把 `hard_success` 显示给玩家。运气待决卡改读 `original_verdict_code`（服务端已写、上游未类型化，放在扩展段）。检定卡结果行显示细分等级（对齐上游 `checkVerdictLabel`），徽标仍是四态，配色与震动只跟结论。
+- 错误码目录（上游 #984 / #962）：`stale_run` / `rewrite_in_progress` / `save_failed` / `game_room_full` / `route_*` 这批上游已给文案，本端经 `apiErrors.<code>` 直接生效（`rewrite_in_progress` 的 409 在上游 #896 前从未触发，这条路径待实机验证）。内容同步的 `PLAN_STALE` / `DECISION_*` / `SOURCE_NOT_THIS_DEVICE` 等 14 个码上游也收了，但文案写的是 Web 导入语境（「重新预览」「使用更小的源文件」）；本端这些码出现在本机推送与设备配对流程，处置动作不同（分批推送 / 改选处理方式 / 重新扫码或吊销旧设备），术语还要跟决策按钮一致，所以保留 df key 并在 `api/content.ts` 注明边界（`contentErrorMessage` 先查本表，不会被上游同名 key 抢走）。
+- 检定等级文案：改用镜像 `verdict.<code>`（zh/en 有译文，ja/de 经英文补齐暂时显示英文），删掉 5 个重复的 df 等级 key。英文补齐是每次重跑现算的，上游补上 ja/de 译文后重跑脚本即自动生效（已在 /tmp 用改写过的上游文件验证）。
+- 荣誉殿堂（只读）：新增「我的」→ 荣誉殿堂页，展示本机铭牌（`GET /honors`，房主身份 403 时收起该卡而不报错）与社区荣誉墙（`GET /honors/wall`，服务端分页 + 离线副标题）。点亮 / 换主打 / 移除这三项管理动作（`/honors/activate`、`/honors/featured`、`DELETE /honors`）留在 Web 设置页。徽章美术先用外形图标 + 主题令牌，不搬上游 557 行 SVG 调色板。
+- SSE `tactical_scene_updated` 改为 `ignore`：上游 Web 视其为「不携带 useGame 数据」，本端此前按未知事件全量刷新，GM 在 Web 编辑棋盘会给手机侧带来刷新风暴。
+- 未跟进（服务端行为或本就在范围外）：D&D 2024 武器精通与职业子职、野性形态、术士超魔与祈唤、怪物目录、叙事质量闸门、对话长度封顶、角色卡资料修复、本地向量模型运行时、战术场景编辑器、创作者工坊、荣誉殿堂、更新器与管理页。货币按对局锁定（#837）只改服务端取值来源，Web 与本端仍从 `rule_meta.currency_system` 取，读法不变。
+
+## 上轮补齐（上游 v3.3.3）
 
 - 从正式版重拷 `types.ts` 与四语镜像，保留移动端扩展段。API 默认带当前界面语言 `Accept-Language`，不覆盖调用方显式指定的语言。
 - 孤注一掷：服务端超时或 GM 强制推进后，检定卡解释为何沿用原结果。仍有运气／孤注一掷待决项时，GM 走有确认的「按失败继续」，不从普通推进跳过选择。
@@ -23,7 +33,7 @@
 - 冒险面板（移动端 #19）：已接节点完成、多选一路线确认与提议、AI 完成建议和结局提示；不再是移动端游玩冒险包的阻断项。
 - GM 席位（移动端 #25 / #26）：建局不再留下等待认领的 GM 席位，旧存档的 GM 可以「由我操作」收回。
 
-## 上一轮补齐（上游 ec3964ab）
+## 更早补齐（上游 ec3964ab）
 
 - 镜像同步：`types.ts` 与四语文案；上游为大写错误码单独提供了文案（如 `PLAYER_ACCESS_CLOSED`）。
 - CoC 孤注一掷：检定卡内申请 / 告知风险 / 拒绝 / 确认重掷 / 接受失败，待决项阻断行动输入。
@@ -42,11 +52,14 @@
 
 | 范围 | 待补能力 |
 |---|---|
+| 荣誉殿堂管理 | 点亮铭牌（领取码 `/honors/activate`）、设为主打（`/honors/featured`）、移除（`DELETE /honors`）与图鉴放大检视、纪念卡导出；展示侧已只读接入 |
+| 战术场景 | `/tactical-scenes`、Foundry 场景导入与棋盘投影（`RulesetGridBoard` / `spatial_position`），属专业战斗界面范畴；SSE `tactical_scene_updated` 已按上游口径忽略 |
+| 检定等级文案 | 上游 `verdict` 块当前只有 zh/en，ja/de 走镜像的英文补齐；上游补上译文后重跑 `scripts/sync-upstream-i18n.mjs` 即生效，届时同步改 `lib/check-verdict.test.ts` 与 `coc-check-evidence.test.ts` 里标注的断言 |
 | CoC 7e 技能成长 | 对局内编辑已标记技能时须保留技能身份（上游 #722）；与卡库建卡分开验收 |
 | GM 侧结团 | 准备/冻结、手写或 AI 起草尾声与团录、提交、取消、带角色进新局（`/run-story/prepare\|materials\|commit\|cancel\|generate/finale\|carry`）；剧情计划编辑表单重，建议留在 Web |
 | 场景过渡叙事 | `LogEntry.state_changes`（GAL 场景推进写入）移动端不渲染 |
 | AI 席位 | GM 为 AI 托管席位选服务商 / 模型 / 风格、失败重试（`/ai-seats`）；涉及服务商选择，纳入前需产品确认 |
-| 队伍休息与资源恢复 | 规则支持休息中心时的全队长/短休入口与进度；CoC（`freeform_coc`）的过夜休息 / 治疗申请、GM 批准与发放（`/games/{key}/recovery*`），以及所有人可见的 `rest_activity` 休息通知 |
+| 队伍休息与资源恢复 | 规则支持休息中心时的全队长/短休入口与进度；CoC（`freeform_coc`）的过夜休息 / 治疗申请、GM 批准与发放（`/games/{key}/recovery*`）、所有人可见的 `rest_activity` 休息通知；D&D 短休预算与仪式（上游 `RestShortRecovery` / `RitualOption`）同样挂这里 |
 | DF Agent | 授权模式（建议 / 自动处理日常 / 接管本次任务，`/assistant/agent/authorization`）、任务进度与预算用完后「继续任务」（SSE `authorization` / `task`）、停止时调 `/assistant/agent/cancel`、能力目录（`/assistant/agent/capabilities`）、语音对话（`/assistant/speech`、`/assistant/transcription`） |
 | 对局触控 | 快捷建议与显隐开关提到 44px（上游 #631）；当前约 30px |
 | GAL 建局 | `play_mode: 'gal'`（强制单人 + `gal_narrative`，不带冒险包）及 `GAL_REQUIRES_SOLO` / `GAL_REQUIRES_NARRATIVE_RULE` 文案；上游 Web 也只是实验开关，好感度没有对外投影 |
@@ -60,6 +73,6 @@
 | 世界书 | 高级触发与注入配置、角色视角预览、批量生成与 JSON 导入/导出 |
 | Hub 偏好 | 匿名统计开关/清除 Hub 身份，是否纳入手机管理范围需产品取舍 |
 
-邀请链接与扫码载荷格式未变（`#/join?game=&share=1`、`diceframe://pair`）。`v3.3.3` 仍下发最低移动端版本 `0.6.0`。主分支的购买结算与助手规则上下文改动（#837 / #834）尚未纳入本轮正式版基线。
+邀请链接与扫码载荷格式未变（`#/join?game=&share=1`、`diceframe://pair`）。`v3.4.0` 仍下发最低移动端版本 `0.6.0`，本端 `APP_MIN_SERVER_VERSION` 维持 `2.6.1`（本轮镜像全是新增可选字段，没有删除或改写旧契约）。上轮列为「尚未纳入正式版基线」的购买结算与助手规则上下文（#837 / #834）已随 v3.4.0 发布。
 
 运行中的 Web 曾出现本地上游源码未找到的“剧情奖励发放”设置；接入前先核实实际部署版本及契约。AI 服务商设置、P2P 仍在仓库范围之外。

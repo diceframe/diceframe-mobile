@@ -28,6 +28,10 @@ describe('gameSseEffect', () => {
     }
   })
 
+  it('战术场景事件不触发刷新：棋盘是 Web 专有编辑面，每次描点都会广播', () => {
+    expect(gameSseEffect({ type: 'tactical_scene_updated' })).toBe('ignore')
+  })
+
   it('空 payload 视为 refresh', () => {
     expect(gameSseEffect(null)).toBe('refresh')
   })

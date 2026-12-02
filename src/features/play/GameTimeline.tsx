@@ -64,7 +64,7 @@ function LuckCard({
         <Text variant="muted">
           {t('dfPlayLuckDecisionBody', {
             roll: check.roll ?? '?',
-            verdict: cocVerdictText(check.original_verdict || check.verdict || '', t),
+            verdict: cocVerdictText(check.original_verdict_code || check.original_verdict || check.verdict || '', t),
             cost: check.luck_cost ?? '?',
           })}
         </Text>

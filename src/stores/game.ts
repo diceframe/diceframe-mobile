@@ -349,6 +349,11 @@ export const useGameStore = create<GameStore>((set, get) => {
             set({ cursor })
             return
           }
+          if (effect === 'ignore') {
+            // 与本端无关的事件（战术场景编辑）：只推进游标，不刷新
+            set({ cursor })
+            return
+          }
           set({ cursor })
           if (payload.type === 'table_talk_changed') {
             void get().refreshTableTalk()

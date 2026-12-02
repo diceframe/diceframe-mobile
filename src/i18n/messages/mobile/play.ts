@@ -78,14 +78,9 @@ export const play = {
     // 检定卡（运气按钮等文案复用上游 key：spendLuckForSuccess/keepFailure/
     // waitLuckDecision/luckSpent/luckDeclined/diceRolling/checkDetails/check*）
     dfCheckDefaultLabel: '检定',
-    dfCheckCritical: '大成功',
-    dfCheckFumble: '大失败',
     dfCheckOpposed: '对抗：{{name}} d20={{roll}} = {{total}}',
     dfCheckOpponent: '对手',
     dfCheckRequiredRegular: '本次需要普通成功（≤ {{max}}）',
-    dfCheckRegularSuccess: '普通成功',
-    dfCheckHardSuccess: '困难成功',
-    dfCheckExtremeSuccess: '极难成功',
     dfCheckOpposedWon: '对抗结果：胜出',
     dfCheckOpposedLost: '对抗结果：落败',
     dfCheckOpposedTied: '对抗结果：平局',
@@ -281,14 +276,9 @@ export const play = {
     // Check card (luck buttons reuse upstream keys: spendLuckForSuccess/keepFailure/
     // waitLuckDecision/luckSpent/luckDeclined/diceRolling/checkDetails/check*)
     dfCheckDefaultLabel: 'Check',
-    dfCheckCritical: 'Critical Success',
-    dfCheckFumble: 'Critical Failure',
     dfCheckOpposed: 'Opposed: {{name}} d20={{roll}} = {{total}}',
     dfCheckOpponent: 'Opponent',
     dfCheckRequiredRegular: 'This roll needs a Regular success (≤ {{max}})',
-    dfCheckRegularSuccess: 'Regular success',
-    dfCheckHardSuccess: 'Hard success',
-    dfCheckExtremeSuccess: 'Extreme success',
     dfCheckOpposedWon: 'Opposed result: won',
     dfCheckOpposedLost: 'Opposed result: lost',
     dfCheckOpposedTied: 'Opposed result: tie',
@@ -482,14 +472,9 @@ export const play = {
     // 判定カード（幸運ボタン等の文言は上流キーを流用：spendLuckForSuccess/keepFailure/
     // waitLuckDecision/luckSpent/luckDeclined/diceRolling/checkDetails/check*）
     dfCheckDefaultLabel: '判定',
-    dfCheckCritical: '大成功',
-    dfCheckFumble: '大失敗',
     dfCheckOpposed: '対抗：{{name}} d20={{roll}} = {{total}}',
     dfCheckOpponent: '相手',
     dfCheckRequiredRegular: 'この判定は通常成功が必要（≤ {{max}}）',
-    dfCheckRegularSuccess: '通常成功',
-    dfCheckHardSuccess: '困難成功',
-    dfCheckExtremeSuccess: '極難成功',
     dfCheckOpposedWon: '対抗結果：勝利',
     dfCheckOpposedLost: '対抗結果：敗北',
     dfCheckOpposedTied: '対抗結果：引き分け',
@@ -683,14 +668,9 @@ export const play = {
     // 检定卡（运气按钮等文案复用上游 key：spendLuckForSuccess/keepFailure/
     // waitLuckDecision/luckSpent/luckDeclined/diceRolling/checkDetails/check*）
     dfCheckDefaultLabel: 'Probe',
-    dfCheckCritical: 'Kritischer Erfolg',
-    dfCheckFumble: 'Kritischer Patzer',
     dfCheckOpposed: 'Gegenprobe: {{name}} d20={{roll}} = {{total}}',
     dfCheckOpponent: 'Gegner',
     dfCheckRequiredRegular: 'Diese Probe braucht einen regulären Erfolg (≤ {{max}})',
-    dfCheckRegularSuccess: 'Regulärer Erfolg',
-    dfCheckHardSuccess: 'Schwerer Erfolg',
-    dfCheckExtremeSuccess: 'Extremer Erfolg',
     dfCheckOpposedWon: 'Ergebnis der Gegenprobe: gewonnen',
     dfCheckOpposedLost: 'Ergebnis der Gegenprobe: verloren',
     dfCheckOpposedTied: 'Ergebnis der Gegenprobe: unentschieden',

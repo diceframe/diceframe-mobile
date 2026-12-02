@@ -1,5 +1,6 @@
 import { Pressable, ScrollView, View } from 'react-native'
 import {
+  Award,
   BookOpenText,
   Brain,
   ChevronRight,
@@ -143,6 +144,7 @@ export default function ProfileScreen() {
               />
             ) : null}
             <MenuRow icon={Globe2} label={t('dfProfileWorlds')} onPress={() => router.push('/worlds')} />
+            <MenuRow icon={Award} label={t('dfHonorsTitle')} onPress={() => router.push('/honors')} />
             <MenuRow icon={PackageOpen} label={t('dfPluginsTitle')} onPress={() => router.push('/plugins')} />
             <MenuRow icon={Brain} label={t('dfMemoryTitle')} onPress={() => router.push('/memory')} />
             <MenuRow icon={BookOpenText} label={t('dfLogsTitle')} onPress={() => router.push('/logs')} />

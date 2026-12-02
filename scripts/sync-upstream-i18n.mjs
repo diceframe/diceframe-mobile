@@ -7,7 +7,8 @@
  * 把 frontend-v2/src/i18n/messages/*.ts 重拷为 src/i18n/messages/web/*.ts，
  * 机械替换固定三步（与各镜像文件头注释一致）：
  * 1. vue-i18n 命名插值 {x} → i18next 的 {{x}}；
- * 2. 上游唯一的嵌套对象 apiErrors 拍平为 'apiErrors.xxx'（移动端 keySeparator:false）；
+ * 2. 上游的嵌套对象（apiErrors、verdict，按上游当前实际存在的块）拍平为 '父.子'
+ *    扁平 key（移动端 keySeparator:false，嵌套 key 无法命中）；
  * 3. 上游某语言漏译的 key 以英文值补齐——messages.test.ts 要求四语 key 集合一致
  *    （这是同步被截断的探针，不能因上游漏译而放宽），而 i18next 运行时本就回退英文，
  *    补齐只是把回退提前到构建期；上游补上翻译后下次重拷会自然消失。
@@ -32,31 +33,43 @@ const header = (file, patched) => `/**
  * 机械差异仅两处：
  * 1. vue-i18n 命名插值 {x} 已转换为 i18next 的 {{x}}
  *   （正则 /(?<!{){([a-zA-Z_][a-zA-Z0-9_]*)}(?!})/g → {{$1}}）；
- * 2. 上游唯一的嵌套对象 apiErrors 已拍平为 'apiErrors.xxx' 扁平 key
+ * 2. 上游的嵌套对象（apiErrors.xxx / verdict.xxx）已拍平为 '父.子' 扁平 key
  *   （移动端 i18next 配置 keySeparator:false，嵌套 key 无法命中）。
  * 同步方式：node scripts/sync-upstream-i18n.mjs（重拷上游文件后机械替换，其余逐字保留）。
 ${patched ? ' *\n * 本语言另有上游漏译的 key，文末以英文值补齐（见该段注释）。\n' : ''} */
 `
 
-/** 第 1、2 步：插值改写 + apiErrors 拍平。 */
+/** 块起始：`  name: {`（键可带引号）。只认顶层缩进，值里的花括号不会误判（要求行尾）。 */
+const BLOCK_OPEN = /^ {2}'?([A-Za-z0-9_.]+)'?: \{\s*$/
+const BLOCK_CLOSE = /^ {2}\},?\s*$/
+// 块内条目的缩进不是上游保证：apiErrors 里 4 空格与 6 空格混排（错误码目录分批合入），
+// 拍平只看「键名 + 冒号」，不看缩进。
+const BLOCK_ENTRY = /^ {4,}'?([A-Za-z0-9_.]+)'?: (.*)$/
+
+/** 第 1、2 步：插值改写 + 顶层嵌套对象拍平为 '父.子' 扁平 key。 */
 function transform(text) {
   const converted = text
     .replace(/\r\n/g, '\n')
     .replace(/(?<!\{)\{([a-zA-Z_][a-zA-Z0-9_]*)\}(?!\})/g, '{{$1}}')
   const out = []
-  let inApiErrors = false
+  let block = null
   for (const line of converted.split('\n')) {
-    if (!inApiErrors && /^ {2}apiErrors: \{\s*$/.test(line)) { inApiErrors = true; continue }
-    if (inApiErrors) {
-      if (/^ {2}\},\s*$/.test(line)) { inApiErrors = false; continue }
-      const entry = line.match(/^ {4}([A-Za-z_][A-Za-z0-9_]*): (.*)$/)
-      // 非 key 行（注释、空行）只退一级缩进，保留上游原样。
-      out.push(entry ? `  'apiErrors.${entry[1]}': ${entry[2]}` : line.replace(/^ {4}/, '  '))
+    if (!block) {
+      const open = line.match(BLOCK_OPEN)
+      if (open) { block = open[1]; continue }
+      out.push(line)
       continue
     }
-    out.push(line)
+    if (BLOCK_CLOSE.test(line)) { block = null; continue }
+    // 块里再嵌一层不在本脚本的处理能力内：宁可报错也不要悄悄产出错文案。
+    if (/\{\s*$/.test(line)) {
+      throw new Error(`${block} 块内出现嵌套对象，上游结构变了，先核对再同步`)
+    }
+    const entry = line.match(BLOCK_ENTRY)
+    // 非 key 行（注释、空行）保留上游原样（含缩进）：拍平后它们仍在扁平字典里，只影响可读性。
+    out.push(entry ? `  '${block}.${entry[1]}': ${entry[2]}` : line)
   }
-  if (inApiErrors) throw new Error('apiErrors 块未闭合，上游结构变了，先核对再同步')
+  if (block) throw new Error(`${block} 块未闭合，上游结构变了，先核对再同步`)
   return out.join('\n')
 }
 
