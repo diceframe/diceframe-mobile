@@ -8,8 +8,8 @@ export type CheckStatus = 'critical' | 'fumble' | 'success' | 'failure'
  * 检定卡渲染与触觉推导共用此判定，避免两处标准漂移。
  *
  * code 是服务端结算后的**最终**结论（难度不达标、对抗落败都已降级），所以这里不重算规则；
- * 只有旧存档与只回显标签的运行时没有 code 时，才退回 is_critical / is_fumble 与历史标签字样，
- * 认不出按失败（理由见 `check-verdict.ts`）。
+ * 只有服务端版本 < 3.4.0（本端底线 3.3.3 就在内）、旧存档与只回显标签的运行时没有 code
+ * 时，才退回 is_critical / is_fumble 与历史标签字样，认不出按失败（理由见 `check-verdict.ts`）。
  */
 export function checkStatusOf(check: CheckResult): CheckStatus {
   const code = verdictCodeOf(check)

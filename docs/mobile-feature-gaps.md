@@ -20,8 +20,9 @@
 
 ## 发版：0.7.0 正式版
 
-- **最低服务器版本 2.6.1 → 3.4.0**（`src/lib/version-compat.ts`）：0.7.0 以服务端 v3.4.0 为验收基线，ADR-0015 的检定 code、席位控制、货币 V2、配对端点与房间密码加固（上游 92f91d6e）都要 3.4.0 才齐，低于它的服务器在连接入口阻断。README 与本文件同步。
-- **抬高底线并不删代码**：`check-verdict.ts` 的历史标签表与 `check-status.ts` 的字样回退留着——旧存档与只回显标签的自定义运行时在 3.4.0 服务端上依旧不带 code（服务端只在内部消费者里 `code_of()` 归一，不往客户端投影里补字段），上游自己也在 `src/compat/verdict_labels.py` 写明「没有生产者写裸标签前不删」。其余 `旧服务端` 注释点（内容同步 `/list`、check-modes 404、quick-actions 缺字段、冒险 v2 投影）同理：它们是**能力存在性**降级，其中 `/adventures`、`/worlds/clone-from-template`、`/worlds/{id}/gm-style` 更是服务端本就未实现的预设端点（见 AGENTS.md），不按版本删除。
+- **最低服务器版本 2.6.1 → 3.3.3**（`src/lib/version-compat.ts`）：本端硬依赖的契约——席位控制、货币 V2、结团流程（`run_lifecycle`）、待报价（`pending_purchase_quotes`）、扫码登录配对端点与房间密码加固（上游 92f91d6e）——已逐条核对均在 v3.3.3 内（`git grep` + `merge-base --is-ancestor`），低于它的服务器在连接入口阻断。README、AGENTS 与本文件同步。
+- **不抬到 3.4.0（试过，又改回来）**：3.4.0 唯一的新增硬字段是 ADR-0015 的 `verdict_code`，但它不是硬依赖——v3.3.3 的 API 透传引擎原始等级标签（`game_queries.py` 直传 `result.get("verdict")`），本端按与上游 `src/compat/verdict_labels.py` 同表的精确标签回推，中/英/日/德全覆盖，等级细分不丢。而就算抬到 3.4.0 也删不掉这张表（旧存档与只回显标签的自定义运行时在 3.4.0 服务端上仍不带 code，上游自己也是“没有生产者写裸标签前不删”），纯粹把一批能正常玩的服务器挡在门外。
+- **其余「旧服务端」注释点不按版本删**：它们属能力存在性降级（404 / 缺字段 → 隐藏或退化），如内容同步 `/list`、check-modes 端点、quick-actions 缺字段、冒险 v2 投影；其中 `/adventures`、`/worlds/clone-from-template`、`/worlds/{id}/gm-style` 是服务端本就未实现的预设端点（AGENTS.md 已记），更不能按版本删除。
 
 ## 上轮补齐（上游 v3.3.3）
 
