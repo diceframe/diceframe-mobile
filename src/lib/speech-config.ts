@@ -34,9 +34,16 @@ export function asrLanguageFor(locale: string, systemTag = ''): string {
   return systemTag.trim()
 }
 
-/** Edge 使用固定服务端点；其余服务器朗读引擎必须绑定服务商。 */
+/**
+ * Edge 与本机 Kokoro 都不需要服务商引用：Edge 用固定服务端点，`local-kokoro` 是服务端
+ * 自己跑的本地模型（上游 `config_with_resolved_api_refs` 只在引用未配时把
+ * openai-compatible / gpt-sovits 降为 browser，仍不动这两个；管理员设置页选 local-kokoro
+ * 时也会把 `tts_provider_ref` 清空）。公开 /api/config 不暴露本地模型的下载状态，
+ * 所以本端只能按引擎判定；模型没装好会让合成请求失败，那里才是错的现场。
+ * 其余服务器朗读引擎必须绑定服务商。
+ */
 export function serverTtsAvailable(config: SpeechConfig): boolean {
-  if (config.tts_provider === 'edge-tts') return true
+  if (config.tts_provider === 'edge-tts' || config.tts_provider === 'local-kokoro') return true
   return (config.tts_provider === 'openai-compatible' || config.tts_provider === 'gpt-sovits')
     && hasProvider(config, config.tts_provider_ref)
 }
