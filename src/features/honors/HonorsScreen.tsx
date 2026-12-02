@@ -151,7 +151,6 @@ export default function HonorsScreen() {
               <View className="items-center gap-2 rounded-xl border border-dashed border-border px-6 py-10">
                 <Icon as={Award} size={26} className="text-muted-foreground" />
                 <Text className="font-semibold">{t('dfHonorsWallEmpty')}</Text>
-                <Text variant="small">{offline ? t('dfHonorsWallOffline') : t('dfHonorsWallOnline')}</Text>
               </View>
             )}
             {pageInfo && pageInfo.total > 0 ? (
