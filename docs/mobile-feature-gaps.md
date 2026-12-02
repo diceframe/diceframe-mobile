@@ -18,6 +18,11 @@
 - 等级标签在 ja/de 界面恢复母语：`verdict.hard_success` 显示「困難成功」/「Schwerer Erfolg」，测试断言同步改回，并补了 de 的两条（原先只验了 ja）。
 - 未跟进：`types.ts` 镜像仍停在 `65e8a027`。上游此后的增量（`gm_title`、战斗目标 `zones`、`tts_provider` 新增 `local-kokoro` 与 `TtsVoiceArchetype`）按上面的口径另行对齐；其中 `local-kokoro` 会让本端 TTS 可用性判定把新服务商当成未配置，属功能项而非镜像项。
 
+## 发版：0.7.0 正式版
+
+- **最低服务器版本 2.6.1 → 3.4.0**（`src/lib/version-compat.ts`）：0.7.0 以服务端 v3.4.0 为验收基线，ADR-0015 的检定 code、席位控制、货币 V2、配对端点与房间密码加固（上游 92f91d6e）都要 3.4.0 才齐，低于它的服务器在连接入口阻断。README 与本文件同步。
+- **抬高底线并不删代码**：`check-verdict.ts` 的历史标签表与 `check-status.ts` 的字样回退留着——旧存档与只回显标签的自定义运行时在 3.4.0 服务端上依旧不带 code（服务端只在内部消费者里 `code_of()` 归一，不往客户端投影里补字段），上游自己也在 `src/compat/verdict_labels.py` 写明「没有生产者写裸标签前不删」。其余 `旧服务端` 注释点（内容同步 `/list`、check-modes 404、quick-actions 缺字段、冒险 v2 投影）同理：它们是**能力存在性**降级，其中 `/adventures`、`/worlds/clone-from-template`、`/worlds/{id}/gm-style` 更是服务端本就未实现的预设端点（见 AGENTS.md），不按版本删除。
+
 ## 上轮补齐（上游 v3.3.3）
 
 - 从正式版重拷 `types.ts` 与四语镜像，保留移动端扩展段。API 默认带当前界面语言 `Accept-Language`，不覆盖调用方显式指定的语言。
