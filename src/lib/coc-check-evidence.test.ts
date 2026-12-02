@@ -9,6 +9,7 @@ import { checkStatusOf } from './check-status'
 
 const en = i18n.getFixedT('en') as unknown as T
 const zh = i18n.getFixedT('zh-CN') as unknown as T
+const ja = i18n.getFixedT('ja') as unknown as T
 
 describe('CoC 7e 检定证据', () => {
   it('骰面达成普通成功仍可能判失败；展示服务端要求的困难阈值和真实档位', () => {
@@ -66,5 +67,36 @@ describe('CoC 7e 检定证据', () => {
     expect(cocCheckEvidenceOf({ dice: 'd20', dc: 12, verdict: '成功', opponent_roll: 9, opponent_total: 12 }, en))
       .toEqual([])
     expect(cocCheckEvidenceOf({ difficulty: 'extreme', required_threshold: Number.NaN }, en)).toEqual([])
+  })
+
+  it('3.4.0+：等级以 code 下发，文案跟界面语言而不跟对局语言', () => {
+    const check: CheckResult = {
+      threshold: 40, roll: 18, difficulty: 'extreme', required_threshold: 8,
+      verdict: '失敗', verdict_code: 'failure', achieved_verdict: 'hard_success',
+      opponent_name: '衛兵',
+      opposed: { opponent_skill: '隠れる', opponent_roll: 14, opponent_threshold: 40, opponent_verdict: 'critical_success', outcome: 'lose' },
+    }
+    // 对局是日语（verdict 冻结为「失敗」），界面是英文：等级行依旧读得懂
+    expect(cocCheckEvidenceOf(check, en)).toEqual([
+      { kind: 'achieved', text: 'Rolled level: Hard success' },
+      { kind: 'opponent', text: 'Opposed: 衛兵 rolled Critical Success' },
+      { kind: 'opponentDice', text: '隠れる · d100=14 / 40%' },
+      { kind: 'outcome', text: 'Opposed result: lost' },
+    ])
+    expect(cocCheckEvidenceOf(check, ja).find((row) => row.kind === 'achieved'))
+      .toEqual({ kind: 'achieved', text: '出目の成功度：困難成功' })
+    // 有难度但没对手：给出服务端要求的阈值行
+    expect(cocCheckEvidenceOf({ threshold: 40, roll: 18, difficulty: 'extreme', required_threshold: 8, verdict: 'Failure', verdict_code: 'failure' }, en))
+      .toEqual([{ kind: 'required', text: 'This roll needs an Extreme success (≤ 8)' }])
+    // 只有最终结论 code、没给骰面等级：不拼造“骰面等级”行
+    expect(cocCheckEvidenceOf({ threshold: 40, roll: 30, verdict: 'Failure', verdict_code: 'failure' }, en)).toEqual([])
+  })
+
+  it('幸运改判不拿最终 code 当原出目等级', () => {
+    expect(cocCheckEvidenceOf({ threshold: 50, roll: 41, verdict_code: 'regular_success', luck_decision: 'spent' }, en))
+      .toEqual([])
+    expect(cocCheckEvidenceOf({
+      threshold: 50, roll: 41, verdict_code: 'regular_success', luck_decision: 'spent', original_verdict_code: 'failure',
+    }, en)).toEqual([])
   })
 })

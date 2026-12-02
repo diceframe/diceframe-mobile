@@ -16,6 +16,7 @@ import { Text } from '@/components/ui/text'
 import { errorMessage } from '@/api/client'
 import type { CheckResult, PercentileDice } from '@/api/types'
 import { checkStatusOf, type CheckStatus } from '@/lib/check-status'
+import { verdictText } from '@/lib/check-verdict'
 import {
   checkAccentOf,
   checkDetailOf,
@@ -200,6 +201,9 @@ export function CheckCard({
 
   const status = checkStatusOf(check)
   const statusKey = statusLabelKeyOf(status)
+  // 结果行给细分等级（与上游 Web 的 checkVerdictLabel 同口径：code 优先，其次服务端冻结的
+  // 显示文本，两者都不认得才退回四态文案）；徽标仍只跟结论走，否则配色/震动会被等级淹没。
+  const verdictLine = verdictText(check.verdict_code || check.verdict || '', t) || t(statusKey)
   const accent = checkAccentOf(status)
   const detail = checkDetailOf(check, t('dfCheckOpponent'))
   const actorLabel = check.actor_name || check.actor_uid || ''
@@ -209,7 +213,7 @@ export function CheckCard({
   const detailRows: { key: TKey; options: Record<string, unknown> }[] = [
     { key: 'checkDiceFaces', options: { rolls: detail.diceFaces.join(', ') } },
     { key: 'checkCalculation', options: { calculation: detail.math } },
-    { key: 'checkVerdictDetail', options: { verdict: t(statusKey) } },
+    { key: 'checkVerdictDetail', options: { verdict: verdictLine } },
   ]
   if (detail.successLevels) {
     detailRows.push({ key: 'checkSuccessLevels', options: { ...detail.successLevels } })
