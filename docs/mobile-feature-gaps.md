@@ -7,6 +7,9 @@
 - 契约与文案镜像：`types.ts` 整文件重拷（+182 行，全为上游新增可选字段），四语文案重拷（各 +342 key）。同步脚本改为拍平**任意**顶层嵌套对象：上游新增 `verdict` 块后，只拍平 `apiErrors` 会把对象原样写进字典，ja/de 还会补成 `[object Object]`；同时容忍错误码目录分批合入造成的 4/6 空格混排，块内再嵌套则直接报错。
 - 检定等级改走 code（上游 #882）：新增 `src/lib/check-verdict.ts`（code 集 + 与上游 `compat/verdict_labels.py` 同表的精确历史标签）。`checkStatusOf` 与检定卡的骰面/对抗等级一律读 `verdict_code`；旧服务端（< 3.4.0）没有 code 时按精确标签回推，回推不出才看骰面标记与字样。此前是从 `verdict` 文本里凑「成功」二字，而 #882 后 `verdict` 是按**对局语言**渲染的显示文本——ja/de 对局会把成功判成失败，配色、震动、骰灵反应全跟着错；`achieved_verdict` / `opposed.opponent_verdict` 也已改成 code，原来只认中文字面量，会直接把 `hard_success` 显示给玩家。运气待决卡改读 `original_verdict_code`（服务端已写、上游未类型化，放在扩展段）。检定卡结果行显示细分等级（对齐上游 `checkVerdictLabel`），徽标仍是四态，配色与震动只跟结论。
 - 错误码目录（上游 #984 / #962）：`stale_run` / `rewrite_in_progress` / `save_failed` / `game_room_full` / `route_*` 这批上游已给文案，本端经 `apiErrors.<code>` 直接生效（`rewrite_in_progress` 的 409 在上游 #896 前从未触发，这条路径待实机验证）。内容同步的 `PLAN_STALE` / `DECISION_*` / `SOURCE_NOT_THIS_DEVICE` 等 14 个码上游也收了，但文案写的是 Web 导入语境（「重新预览」「使用更小的源文件」）；本端这些码出现在本机推送与设备配对流程，处置动作不同（分批推送 / 改选处理方式 / 重新扫码或吊销旧设备），术语还要跟决策按钮一致，所以保留 df key 并在 `api/content.ts` 注明边界（`contentErrorMessage` 先查本表，不会被上游同名 key 抢走）。
+- 检定等级文案：改用镜像 `verdict.<code>`（zh/en 有译文，ja/de 经英文补齐暂时显示英文），删掉 5 个重复的 df 等级 key。英文补齐是每次重跑现算的，上游补上 ja/de 译文后重跑脚本即自动生效（已在 /tmp 用改写过的上游文件验证）。
+- 荣誉殿堂（只读）：新增「我的」→ 荣誉殿堂页，展示本机铭牌（`GET /honors`，房主身份 403 时收起该卡而不报错）与社区荣誉墙（`GET /honors/wall`，服务端分页 + 离线副标题）。点亮 / 换主打 / 移除这三项管理动作（`/honors/activate`、`/honors/featured`、`DELETE /honors`）留在 Web 设置页。徽章美术先用外形图标 + 主题令牌，不搬上游 557 行 SVG 调色板。
+- SSE `tactical_scene_updated` 改为 `ignore`：上游 Web 视其为「不携带 useGame 数据」，本端此前按未知事件全量刷新，GM 在 Web 编辑棋盘会给手机侧带来刷新风暴。
 - 未跟进（服务端行为或本就在范围外）：D&D 2024 武器精通与职业子职、野性形态、术士超魔与祈唤、怪物目录、叙事质量闸门、对话长度封顶、角色卡资料修复、本地向量模型运行时、战术场景编辑器、创作者工坊、荣誉殿堂、更新器与管理页。货币按对局锁定（#837）只改服务端取值来源，Web 与本端仍从 `rule_meta.currency_system` 取，读法不变。
 
 ## 上轮补齐（上游 v3.3.3）
@@ -49,9 +52,9 @@
 
 | 范围 | 待补能力 |
 |---|---|
-| 荣誉殿堂 | 上游 v3.4.0 之后新增的 `/honors`（称号、激活、精选、荣誉墙）与 Web 设置分区；要不要上手机需产品取舍 |
-| 战术场景 | `/tactical-scenes`、Foundry 场景导入与棋盘投影（`RulesetGridBoard` / `spatial_position`），属专业战斗界面范畴。SSE `tactical_scene_updated` 本端按全量刷新处理（上游 Web 不刷新），GM 在 Web 编辑棋盘时手机会跟着刷，纳入时改成忽略 |
-| 检定等级文案 | 上游 `verdict` 块当前只有 zh/en，镜像按约定以英文补齐；本端暂时沿用四语齐备的 df 等级 key（`lib/check-verdict.ts`），上游补 ja/de 后换回镜像 `verdict.*` |
+| 荣誉殿堂管理 | 点亮铭牌（领取码 `/honors/activate`）、设为主打（`/honors/featured`）、移除（`DELETE /honors`）与图鉴放大检视、纪念卡导出；展示侧已只读接入 |
+| 战术场景 | `/tactical-scenes`、Foundry 场景导入与棋盘投影（`RulesetGridBoard` / `spatial_position`），属专业战斗界面范畴；SSE `tactical_scene_updated` 已按上游口径忽略 |
+| 检定等级文案 | 上游 `verdict` 块当前只有 zh/en，ja/de 走镜像的英文补齐；上游补上译文后重跑 `scripts/sync-upstream-i18n.mjs` 即生效，届时同步改 `lib/check-verdict.test.ts` 与 `coc-check-evidence.test.ts` 里标注的断言 |
 | CoC 7e 技能成长 | 对局内编辑已标记技能时须保留技能身份（上游 #722）；与卡库建卡分开验收 |
 | GM 侧结团 | 准备/冻结、手写或 AI 起草尾声与团录、提交、取消、带角色进新局（`/run-story/prepare\|materials\|commit\|cancel\|generate/finale\|carry`）；剧情计划编辑表单重，建议留在 Web |
 | 场景过渡叙事 | `LogEntry.state_changes`（GAL 场景推进写入）移动端不渲染 |
