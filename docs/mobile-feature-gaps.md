@@ -8,8 +8,11 @@
 - 文案镜像：重拷至同一提交（zh/en 各 +212 key，镜像总 3764 key）。ja/de 上游漏译数从 633 升到 711——上游这批新增 212 个 key 里日德只跟了约 134 个，同步脚本按约定以英文值补齐（运行时本就回退英文），不能为上游漏译放宽四语 key 一致用例。
 - 角色面板物品行接上稀有度与同调状态（上游 `CharacterPanel.vue` 的 `itemRarity` / `attunementState`）：稀有度取镜像 `rarity*`，同调取卡面 `attunement.refs` / `pending`。同调记录写的是实例 id（`item:staff_of_healing@inst-1`），物品行只有基础 ref，因此按 `@` 前的基础部分比对——按整串比会把已同调的实例物品标成「待同调」。同调要求原文（`attunement_requirement_text`）在 Web 是悬停提示，移动端没有悬停，进展开详情。
 - 角色名册接上 `card_preview`（上游 `project_card_preview`）：等级徽章、身份副标题、属性/AC 高亮与一句话简介都由服务端算好，移动端只做脏数据兜底；旧服务器与本机卡没有投影时退回卡面 `level` / 出身职业 / 背景。等级同上游 `MAX_DISPLAY_LEVEL` 口径，只认 1–100 的整数。
-- 未跟进（按范围或成本）：旅途与场景卡（需要地图界面与 GM 侧操作）、KP 裁决协商（`/kp-negotiate` 多轮申诉 + 采纳裁决，是新一轮交互而非镜像）、角色扮演档案编辑（`roleplay_profile` 编辑器）、场外行动坞与物品施法（`field_actions` / `RulesetActivatableItem.spells`）、战役规则选项（`rules_options`）、插件主题 v3（完整样式表/布局/文案覆盖）、本机 TTS 运行时安装、荣誉墙自助领取活动、地图分带与路线分组、角色卡资料册提案对比、V3 应用（`frontend-v3`）本身；镜像源仍取 `frontend-v2`，与 AGENTS 一致。
-- 契约层已就位、可直接接的下一批：`GameSummary.party_preview` / `last_recap`（服务端已投影，V3 首页在用）、`roleplay_profile` 的编辑与展示。
+- 对局首页接上 `party_preview` / `last_recap`：队伍头像组（最多 4 + 「+N」，整组一个无障碍节点）与最近一句公开回顾（无回顾才退回 `scene`，两者不拼接，48 字符上限按码点截断并收在词边界）。网格卡只放头像、长文只给顶部大卡——避免同一段回顾重复两遍，也不把 3 列卡压成两行。
+- KP 裁决协商（`/kp-negotiate` + `/kp-negotiate/adopt`）：KP 面板扩成「询问信息 / 裁决申诉」两模式，申诉侧有类型 chips、玩家/KP 气泡与立场徽章、申诉配额、可采纳裁决卡（采纳后写入下一轮并公开到桌边频道）、重置与轮次提示。契约解析放 `src/lib/kp-negotiation.ts`（可纯函数单测），传输层 `src/api/kp-negotiation.ts` 只做长度校验与 `INVALID_RESPONSE`；服务端限位（每轮申诉 2 次、每次 3 回合、每轮每席采纳 2 次）只用来关掉注定 400 的入口，真正的拒绝仍由服务端 400 兼底，对应四个小写错误码经 `DF_ERROR_KEYS` 给了明确文案。申诉配额与「本轮已采纳」按回合记账，`refresh` 发现 `detail.round_number` 变化时归零（对话保留，已谈好的备忘在下一轮采纳仍合法）；否则上一轮用尽的配额会把新一轮入口锁死。
+- 顺带修掉一个旧 bug：`kpQuestionAction`、`kpQuestionTitle`、`tableTalkGm` 等镜像文案带 `{{gm}}` 插值，移动端调用时没传，界面直接显示字面 `{{gm}}`；现在统一由 `detail.gm_title` 注入（CoC 显示「KP」），缺省回退 `GM`。
+- 未跟进（按范围或成本）：旅途与场景卡（需要地图界面与 GM 侧操作）、角色扮演档案编辑（`roleplay_profile` 编辑器）、场外行动坞与物品施法（`field_actions` / `RulesetActivatableItem.spells`）、战役规则选项（`rules_options`）、插件主题 v3（完整样式表/布局/文案覆盖）、本机 TTS 运行时安装、荣誉墙自助领取活动、地图分带与路线分组、角色卡资料册提案对比、V3 应用（`frontend-v3`）本身；镜像源仍取 `frontend-v2`，与 AGENTS 一致。
+- 契约层已就位、可直接接的下一批：`roleplay_profile` 的编辑与展示（`CharacterCardEditor` 目前只编辑名称/头像/身份/技能/背景/金钱）。
 
 ## 本轮对齐（上游 v3.4.0 及 main 65e8a027）
 
@@ -94,6 +97,6 @@
 | 世界书 | 高级触发与注入配置、角色视角预览、批量生成与 JSON 导入/导出 |
 | Hub 偏好 | 匿名统计开关/清除 Hub 身份，是否纳入手机管理范围需产品取舍 |
 
-邀请链接与扫码载荷格式未变（`#/join?game=&share=1`、`diceframe://pair`）。`v3.4.0` 仍下发最低移动端版本 `0.6.0`，本端 `APP_MIN_SERVER_VERSION` 维持 `2.6.1`（本轮镜像全是新增可选字段，没有删除或改写旧契约）。上轮列为「尚未纳入正式版基线」的购买结算与助手规则上下文（#837 / #834）已随 v3.4.0 发布。
+邀请链接与扫码载荷格式未变（`#/join?game=&share=1`、`diceframe://pair`）。上游当前下发的 `min_client_version` 是 `0.7.0`（`src/version.py`），与本端 `app.json` 的 `version` 相等，不触发「App 过旧」；本轮镜像全是新增可选字段，没有删除或改写旧契约，所以 `APP_MIN_SERVER_VERSION` 仍停在 3.3.3。上轮列为「尚未纳入正式版基线」的购买结算与助手规则上下文（#837 / #834）已随 v3.4.0 发布。
 
 运行中的 Web 曾出现本地上游源码未找到的“剧情奖励发放”设置；接入前先核实实际部署版本及契约。AI 服务商设置、P2P 仍在仓库范围之外。
