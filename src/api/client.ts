@@ -606,6 +606,11 @@ const DF_ERROR_KEYS: Record<string, TKey> = {
   // 冒险面板指令：服务端原文是英文异常串（如 node is not active），不直接展示
   ADVENTURE_NODE_REJECTED: 'dfErrorsAdventureNodeRejected',
   SUGGESTION_NOT_FOUND: 'dfErrorsAdventureSuggestionGone',
+  // 裁决协商的服务端限位（同一轮的次数在多台设备间共享，本地判断拦不全）
+  APPEAL_ROUND_LIMIT_REACHED: 'dfKpAppealRoundLimit',
+  NEGOTIATION_LIMIT_REACHED: 'dfKpNegotiationTurnLimit',
+  RULING_ROUND_LIMIT_REACHED: 'dfKpRulingRoundLimit',
+  RULING_MEMO_REQUIRED: 'dfKpRulingMemoRequired',
 }
 
 export function errorMessage(error: unknown, fallback: TKey = 'dfErrorsUnexpected'): string {
