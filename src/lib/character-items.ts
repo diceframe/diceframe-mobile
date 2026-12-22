@@ -20,7 +20,15 @@ export interface CharacterItemLabels {
   noSlot: string
   damage: string
   effect: string
+  /** 稀有度 code → 标签（镜像 rarity*）；缺项回退 code，与上游 rarityLabel 一致 */
+  rarity: Record<string, string>
+  attuned: string
+  pending: string
+  attunementRequired: string
 }
+
+/** 同调状态：'' = 这件物品不涉及同调 */
+export type CharacterAttunementState = 'attuned' | 'pending' | 'required' | ''
 
 /** 无名条目的展示兜底（Web 端回退 JSON 序列化，移动端换成占位符更可读） */
 export const ITEM_NAME_FALLBACK = '—'
@@ -34,6 +42,63 @@ export function characterItemName(item: CharacterItem): string {
 export function characterItemQty(item: CharacterItem): number | undefined {
   const qty = item.qty
   return typeof qty === 'number' && Number.isFinite(qty) && qty > 1 ? qty : undefined
+}
+
+/**
+ * 稀有度 code（对齐上游 itemRarity）：'none' 与空串都是「没有稀有度」，
+ * 不是一种可以展示的稀有度。
+ */
+export function characterItemRarity(item: CharacterItem): string {
+  const rarity = typeof item.rarity === 'string' ? item.rarity.trim() : ''
+  return rarity && rarity !== 'none' ? rarity : ''
+}
+
+export function characterItemRarityLabel(item: CharacterItem, labels: CharacterItemLabels): string {
+  const rarity = characterItemRarity(item)
+  return rarity ? labels.rarity[rarity] ?? rarity : ''
+}
+
+/**
+ * 同调记录写的是实例 id（`item:staff_of_healing@inst-1`），物品行只有基础 ref，
+ * 因此比基础部分——按整串比较会把已同调的实例物品标成「待同调」。
+ */
+function attunementRefIn(entries: unknown, ref: string): boolean {
+  if (!Array.isArray(entries)) return false
+  const base = ref.split('@')[0]
+  return entries.some((entry) => typeof entry === 'string' && entry.split('@')[0] === base)
+}
+
+/** 同调状态（对齐上游 attunementState）：已同调 > 待同调 > 需要同调 */
+export function characterAttunementState(
+  item: CharacterItem,
+  sheet: CharacterSheet | null,
+): CharacterAttunementState {
+  const ref = typeof item.item_ref === 'string' ? item.item_ref.trim() : ''
+  const attunement = sheet?.attunement
+  if (ref && attunementRefIn(attunement?.refs, ref)) return 'attuned'
+  if (ref && attunementRefIn(attunement?.pending, ref)) return 'pending'
+  if (item.requires_attunement === true) return 'required'
+  return ''
+}
+
+export function characterAttunementLabel(
+  state: CharacterAttunementState,
+  labels: CharacterItemLabels,
+): string {
+  if (state === 'attuned') return labels.attuned
+  if (state === 'pending') return labels.pending
+  if (state === 'required') return labels.attunementRequired
+  return ''
+}
+
+/**
+ * 同调要求原文：服务端给的自由文本（例如「由施法者同调」），不本地化。
+ * 上游放在悬停提示里，移动端没有悬停，进展开详情。
+ */
+export function characterItemRequirement(item: CharacterItem): string {
+  return typeof item.attunement_requirement_text === 'string'
+    ? item.attunement_requirement_text.trim()
+    : ''
 }
 
 /** 条目生成图资源 id：契约里 image 为 `{ asset_id }` 形状的扩展字段 */

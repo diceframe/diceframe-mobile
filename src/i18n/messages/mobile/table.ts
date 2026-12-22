@@ -144,6 +144,10 @@ export const table = {
     dfPushRollForcedAdvance: 'GM 已按失败继续，沿用原检定结果。',
     dfPushRollTimedOut: '等待超时，已按原检定结果继续。',
     dfPostCheckWaiting: '请先处理骰子卡片上的检定选择，再继续叙事。',
+    dfKpAppealRoundLimit: '本轮申诉次数已用完，下一轮再谈。',
+    dfKpNegotiationTurnLimit: '这次申诉的对话回合已经用尽，采纳现有裁决或下一轮再提。',
+    dfKpRulingRoundLimit: '本轮的裁决采纳次数已用完，下一轮再采纳。',
+    dfKpRulingMemoRequired: '这次协商还没有可以采纳的裁决备忘。',
   },
   en: {
     dfQrTitle: 'Scan to join',
@@ -284,6 +288,10 @@ export const table = {
     dfPushRollForcedAdvance: 'The GM continued as failure. The original check result stands.',
     dfPushRollTimedOut: 'Timed out. The original check result stands.',
     dfPostCheckWaiting: 'Resolve the choices on the dice cards before continuing the story.',
+    dfKpAppealRoundLimit: 'No appeals left this round. Raise it again next round.',
+    dfKpNegotiationTurnLimit: 'This appeal is out of turns. Adopt the current ruling or raise a new one next round.',
+    dfKpRulingRoundLimit: 'No ruling adoptions left this round. Save it next round.',
+    dfKpRulingMemoRequired: 'This appeal has no ruling memo to adopt yet.',
   },
   ja: {
     dfQrTitle: 'スキャンして参加',
@@ -424,6 +432,10 @@ export const table = {
     dfPushRollForcedAdvance: 'GM は失敗として続行しました。元の判定結果が適用されます。',
     dfPushRollTimedOut: '待ち時間が過ぎたため、元の判定結果で続行しました。',
     dfPostCheckWaiting: '物語を続ける前に、ダイスカードの判定選択を完了してください。',
+    dfKpAppealRoundLimit: 'このラウンドの申し立て回数を使い切りました。次のラウンドでどうぞ。',
+    dfKpNegotiationTurnLimit: 'この申し立てのターンを使い切りました。今の裁定を採用するか、次のラウンドで再度申し立ててください。',
+    dfKpRulingRoundLimit: 'このラウンドの裁定採用回数を使い切りました。次のラウンドで採用してください。',
+    dfKpRulingMemoRequired: 'このやり取りにはまだ採用できる裁定メモがありません。',
   },
   de: {
     dfQrTitle: 'Zum Beitreten scannen',
@@ -564,5 +576,9 @@ export const table = {
     dfPushRollForcedAdvance: 'Die Spielleitung hat mit dem Fehlschlag fortgesetzt. Es gilt das ursprüngliche Probenergebnis.',
     dfPushRollTimedOut: 'Die Wartezeit ist abgelaufen. Es gilt das ursprüngliche Probenergebnis.',
     dfPostCheckWaiting: 'Entscheide zuerst über die Proben auf den Würfelkarten, bevor die Geschichte weitergeht.',
+    dfKpAppealRoundLimit: 'Für diese Runde sind keine Einsprüche mehr übrig. Nächste Runde erneut vorbringen.',
+    dfKpNegotiationTurnLimit: 'Dieser Einspruch hat keine Züge mehr. Übernimm die aktuelle Entscheidung oder bringe ihn nächste Runde erneut vor.',
+    dfKpRulingRoundLimit: 'Für diese Runde sind keine Übernahmen mehr übrig. Nächste Runde speichern.',
+    dfKpRulingMemoRequired: 'Für diesen Einspruch gibt es noch keine Notiz zum Übernehmen.',
   },
 } as const

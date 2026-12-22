@@ -25,6 +25,10 @@ export const overview = {
     dfOverviewSelectedCount: '已选 {{count}} 个对局',
     dfOverviewClearSelection: '清除选择',
     dfOverviewCoverA11y: '{{name}}封面',
+    dfOverviewPartyA11y: '队伍成员：{{names}}',
+    dfOverviewPartyA11yMore: '队伍成员：{{names}}，另有 {{more}} 人',
+    dfOverviewPartyMore: '+{{more}}',
+    dfOverviewRecapA11y: '最近回顾：{{text}}',
   },
   en: {
     dfOverviewTitle: 'My Games',
@@ -47,6 +51,10 @@ export const overview = {
     dfOverviewSelectedCount: '{{count}} games selected',
     dfOverviewClearSelection: 'Clear selection',
     dfOverviewCoverA11y: 'Cover of {{name}}',
+    dfOverviewPartyA11y: 'Party: {{names}}',
+    dfOverviewPartyA11yMore: 'Party: {{names}}, {{more}} more',
+    dfOverviewPartyMore: '+{{more}}',
+    dfOverviewRecapA11y: 'Latest recap: {{text}}',
   },
   ja: {
     dfOverviewTitle: 'マイセッション',
@@ -69,6 +77,10 @@ export const overview = {
     dfOverviewSelectedCount: '{{count}} 件を選択中',
     dfOverviewClearSelection: '選択を解除',
     dfOverviewCoverA11y: '{{name}}のカバー',
+    dfOverviewPartyA11y: 'パーティ：{{names}}',
+    dfOverviewPartyA11yMore: 'パーティ：{{names}}、他 {{more}} 名',
+    dfOverviewPartyMore: '+{{more}}',
+    dfOverviewRecapA11y: '最新のリキャップ：{{text}}',
   },
   de: {
     dfOverviewTitle: 'Meine Spielrunden',
@@ -91,5 +103,9 @@ export const overview = {
     dfOverviewSelectedCount: '{{count}} Spielrunden ausgewählt',
     dfOverviewClearSelection: 'Auswahl aufheben',
     dfOverviewCoverA11y: 'Titelbild von {{name}}',
+    dfOverviewPartyA11y: 'Gruppe: {{names}}',
+    dfOverviewPartyA11yMore: 'Gruppe: {{names}}, {{more}} weitere',
+    dfOverviewPartyMore: '+{{more}}',
+    dfOverviewRecapA11y: 'Letzte Zusammenfassung: {{text}}',
   },
 } as const

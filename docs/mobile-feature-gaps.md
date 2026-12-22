@@ -1,6 +1,18 @@
 # 移动端功能差异清单
 
-本轮对齐上游正式版 [`v3.4.0`](https://github.com/diceframe/diceframe/releases/tag/v3.4.0)（`7ee5c2fb`），契约与文案镜像另同步至 main `1ff60f2d`；此前的功能审计基线为 `a2e7e2f6` 与 `d843f7a4`（v3.3.3）。对齐到 v3.4.0 不等于把最低服务器版本抬到 3.4.0，底线取 3.3.3，理由见下面的发版段。翻译 key 是否引用只能作为查找线索，不代表功能覆盖率。
+契约与文案镜像本轮同步至上游 main [`b877895f`](https://github.com/diceframe/diceframe/commit/b877895fc7fe3e859b230698474eb4e608661c1e)（v4.1.0 发布之后）；功能审计基线仍是 [`v3.4.0`](https://github.com/diceframe/diceframe/releases/tag/v3.4.0)（`7ee5c2fb`）与 v3.3.3（`a2e7e2f6` / `d843f7a4`）。对齐到 v4.1.0 不等于把最低服务器版本抬上去，底线取 3.3.3，理由见下面的发版段。翻译 key 是否引用只能作为查找线索，不代表功能覆盖率。
+
+## 本轮跟进（上游 main b877895f，825 个提交）
+
+- 契约镜像：`types.ts` 整文件重拷 + 还原扩展段（镜像段 +566 行，新增字段全部可选）。上游这批以 D&D 2024 专业战斗（地形、墙体、范围瞄准、同调/实例物品、命中触发窗、施法预览）、旅途（`TravelOptions` / `TravelDestination` 预估）、开放场景卡（`RulesetGameplayScene`）、KP 裁决协商（`/kp-negotiate`）与插件主题 v3 为主；移动端可视化范围外的部分只同步类型，不建界面。镜像段删除/收窄 7 行（`RulesetCombatSpell.trigger_target_id` 撤销、`RulesetCapabilityPayload.kind` 加 `item`/`weapon`、`options` 联合类型变宽），移动端未读这些成员，typecheck 无行为变化。
+- 文案镜像：重拷至同一提交（zh/en 各 +212 key，镜像总 3764 key）。ja/de 上游漏译数从 633 升到 711——上游这批新增 212 个 key 里日德只跟了约 134 个，同步脚本按约定以英文值补齐（运行时本就回退英文），不能为上游漏译放宽四语 key 一致用例。
+- 角色面板物品行接上稀有度与同调状态（上游 `CharacterPanel.vue` 的 `itemRarity` / `attunementState`）：稀有度取镜像 `rarity*`，同调取卡面 `attunement.refs` / `pending`。同调记录写的是实例 id（`item:staff_of_healing@inst-1`），物品行只有基础 ref，因此按 `@` 前的基础部分比对——按整串比会把已同调的实例物品标成「待同调」。同调要求原文（`attunement_requirement_text`）在 Web 是悬停提示，移动端没有悬停，进展开详情。
+- 角色名册接上 `card_preview`（上游 `project_card_preview`）：等级徽章、身份副标题、属性/AC 高亮与一句话简介都由服务端算好，移动端只做脏数据兜底；旧服务器与本机卡没有投影时退回卡面 `level` / 出身职业 / 背景。等级同上游 `MAX_DISPLAY_LEVEL` 口径，只认 1–100 的整数。
+- 对局首页接上 `party_preview` / `last_recap`：队伍头像组（最多 4 + 「+N」，整组一个无障碍节点）与最近一句公开回顾（无回顾才退回 `scene`，两者不拼接，48 字符上限按码点截断并收在词边界）。网格卡只放头像、长文只给顶部大卡——避免同一段回顾重复两遍，也不把 3 列卡压成两行。
+- KP 裁决协商（`/kp-negotiate` + `/kp-negotiate/adopt`）：KP 面板扩成「询问信息 / 裁决申诉」两模式，申诉侧有类型 chips、玩家/KP 气泡与立场徽章、申诉配额、可采纳裁决卡（采纳后写入下一轮并公开到桌边频道）、重置与轮次提示。契约解析放 `src/lib/kp-negotiation.ts`（可纯函数单测），传输层 `src/api/kp-negotiation.ts` 只做长度校验与 `INVALID_RESPONSE`；服务端限位（每轮申诉 2 次、每次 3 回合、每轮每席采纳 2 次）只用来关掉注定 400 的入口，真正的拒绝仍由服务端 400 兼底，对应四个小写错误码经 `DF_ERROR_KEYS` 给了明确文案。申诉配额与「本轮已采纳」按回合记账，`refresh` 发现 `detail.round_number` 变化时归零（对话保留，已谈好的备忘在下一轮采纳仍合法）；否则上一轮用尽的配额会把新一轮入口锁死。
+- 顺带修掉一个旧 bug：`kpQuestionAction`、`kpQuestionTitle`、`tableTalkGm` 等镜像文案带 `{{gm}}` 插值，移动端调用时没传，界面直接显示字面 `{{gm}}`；现在统一由 `detail.gm_title` 注入（CoC 显示「KP」），缺省回退 `GM`。
+- 未跟进（按范围或成本）：旅途与场景卡（需要地图界面与 GM 侧操作）、角色扮演档案编辑（`roleplay_profile` 编辑器）、场外行动坞与物品施法（`field_actions` / `RulesetActivatableItem.spells`）、战役规则选项（`rules_options`）、插件主题 v3（完整样式表/布局/文案覆盖）、本机 TTS 运行时安装、荣誉墙自助领取活动、地图分带与路线分组、角色卡资料册提案对比、V3 应用（`frontend-v3`）本身；镜像源仍取 `frontend-v2`，与 AGENTS 一致。
+- 契约层已就位、可直接接的下一批：`roleplay_profile` 的编辑与展示（`CharacterCardEditor` 目前只编辑名称/头像/身份/技能/背景/金钱）。
 
 ## 本轮对齐（上游 v3.4.0 及 main 65e8a027）
 
@@ -23,7 +35,7 @@
 
 - **最低服务器版本 2.6.1 → 3.3.3**（`src/lib/version-compat.ts`）：本端硬依赖的契约——席位控制、货币 V2、结团流程（`run_lifecycle`）、待报价（`pending_purchase_quotes`）、扫码登录配对端点与房间密码加固（上游 92f91d6e）——已逐条核对均在 v3.3.3 内（`git grep` + `merge-base --is-ancestor`），低于它的服务器在连接入口阻断。README、AGENTS 与本文件同步。
 - **不抬到 3.4.0（试过，又改回来）**：3.4.0 唯一的新增硬字段是 ADR-0015 的 `verdict_code`，但它不是硬依赖——v3.3.3 的 API 透传引擎原始等级标签（`game_queries.py` 直传 `result.get("verdict")`），本端按与上游 `src/compat/verdict_labels.py` 同表的精确标签回推，中/英/日/德全覆盖，等级细分不丢。而就算抬到 3.4.0 也删不掉这张表（旧存档与只回显标签的自定义运行时在 3.4.0 服务端上仍不带 code，上游自己也是“没有生产者写裸标签前不删”），纯粹把一批能正常玩的服务器挡在门外。
-- **其余「旧服务端」注释点不按版本删**：它们属能力存在性降级（404 / 缺字段 → 隐藏或退化），如内容同步 `/list`、check-modes 端点、quick-actions 缺字段、冒险 v2 投影；其中 `/adventures`、`/worlds/clone-from-template`、`/worlds/{id}/gm-style` 是服务端本就未实现的预设端点（AGENTS.md 已记），更不能按版本删除。
+- **其余「旧服务端」注释点不按版本删**：它们属能力存在性降级（404 / 缺字段 → 隐藏或退化），如内容同步 `/list`、check-modes 端点、quick-actions 缺字段、冒险 v2 投影。`/adventures`、`/worlds/clone-from-template`、`/worlds/{id}/gm-style` 这三个端点上游早已实现（本轮核对：`routes/adventures.py` 自 `cdbc9e585`、clone-from-template 自 `d8113a8ba`），此前的「预设端点」注释已改正；降级分支保留为能力判断，不按版本删。
 
 ## 上轮补齐（上游 v3.3.3）
 
@@ -85,6 +97,6 @@
 | 世界书 | 高级触发与注入配置、角色视角预览、批量生成与 JSON 导入/导出 |
 | Hub 偏好 | 匿名统计开关/清除 Hub 身份，是否纳入手机管理范围需产品取舍 |
 
-邀请链接与扫码载荷格式未变（`#/join?game=&share=1`、`diceframe://pair`）。`v3.4.0` 仍下发最低移动端版本 `0.6.0`，本端 `APP_MIN_SERVER_VERSION` 维持 `2.6.1`（本轮镜像全是新增可选字段，没有删除或改写旧契约）。上轮列为「尚未纳入正式版基线」的购买结算与助手规则上下文（#837 / #834）已随 v3.4.0 发布。
+邀请链接与扫码载荷格式未变（`#/join?game=&share=1`、`diceframe://pair`）。上游当前下发的 `min_client_version` 是 `0.7.0`（`src/version.py`），与本端 `app.json` 的 `version` 相等，不触发「App 过旧」；本轮镜像全是新增可选字段，没有删除或改写旧契约，所以 `APP_MIN_SERVER_VERSION` 仍停在 3.3.3。上轮列为「尚未纳入正式版基线」的购买结算与助手规则上下文（#837 / #834）已随 v3.4.0 发布。
 
 运行中的 Web 曾出现本地上游源码未找到的“剧情奖励发放”设置；接入前先核实实际部署版本及契约。AI 服务商设置、P2P 仍在仓库范围之外。

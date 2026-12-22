@@ -156,6 +156,8 @@ export default function GameScreen() {
   const gmThinking = useGameStore(selectGmThinking)
   const myPendingPayments = useGameStore(selectMyPendingPayments)
   const canAskKp = useGameStore(selectCanAskKp)
+  // 桌外提问/申诉的文案都带 {{gm}}：规则集给了 gm_title 就用它（CoC 的「KP」等）
+  const gmTitle = useGameStore((s) => s.detail?.gm_title)?.trim() || 'GM'
   const tableTalkCount = useGameStore((s) => s.tableTalk.length)
   const tableTalkError = useGameStore((s) => s.tableTalkError)
   const identityRevision = useGameStore((s) => s.tableTalkRevision)
@@ -699,7 +701,7 @@ export default function GameScreen() {
         ) : null}
         {canAskKp ? (
           <Button size="sm" variant="outline" className="shrink-0" onPress={() => setKpQuestionOpen(true)}>
-            <Text>{t('kpQuestionAction')}</Text>
+            <Text>{t('kpQuestionAction', { gm: gmTitle })}</Text>
           </Button>
         ) : null}
         {tableTalkCount > 0 || tableTalkError ? (

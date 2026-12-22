@@ -23,6 +23,7 @@ import {
   retryOnRateLimit,
 } from '@/api/client'
 import { askKpQuestion, canAskKpQuestion, fetchTableTalk, isTableTalkUnsupported, type KpQuestionVisibility } from '@/api/table-talk'
+import { adoptKpNegotiationRuling, negotiateKp } from '@/api/kp-negotiation'
 import { activeIdentityOf, useSettingsStore } from '@/stores/settings'
 import { asrAvailable, serverTtsAvailable } from '@/lib/speech-config'
 import {
@@ -102,6 +103,15 @@ import { mergePendingLuck } from '@/lib/check-details'
 import { pendingPostChecks, type PushOperation, type PushRequestBody } from '@/lib/push-decision'
 import { isStorySequence } from '@/lib/story'
 import {
+  DEFAULT_KP_MAX_APPEALS,
+  DEFAULT_KP_MAX_TURNS,
+  adoptRulingPayload,
+  isNegotiationClosed,
+  latestAdoptableRuling,
+  type KpNegotiationEntry,
+  type KpNegotiationTopic,
+} from '@/lib/kp-negotiation'
+import {
   economyProposalList,
   isEconomyProposalActionable,
 } from '@/lib/economy-prompts'
@@ -130,9 +140,33 @@ export interface GameStore {
   kpQuestionAnswer: string
   kpQuestionError: string
   kpQuestionSupported: boolean | null
+  /**
+   * 裁决协商的对话记录：只在本端存在（服务端除了多人局的桌边公开记录不留存），
+   * 因此关掉面板再打开仍能接着谈；会话草稿本身留在组件里，随代次重挂载丢弃。
+   */
+  kpNegotiateLog: KpNegotiationEntry[]
+  kpNegotiateTopic: KpNegotiationTopic | ''
+  kpNegotiateTurn: number
+  kpNegotiateMaxTurns: number
+  kpNegotiateAppealsUsed: number
+  kpNegotiateMaxAppeals: number
+  kpNegotiateMultiplayer: boolean
+  kpNegotiateAdoptedRound: number | null
+  kpNegotiateBusy: boolean
+  kpNegotiateAdoptBusy: boolean
+  kpNegotiateError: string
+  /** null = 还没探测；false = 服务端没有该端点，隐藏协商入口但保留提问 */
+  kpNegotiateSupported: boolean | null
   refreshTableTalk: () => Promise<void>
   askKp: (question: string, visibility?: KpQuestionVisibility) => Promise<void>
   clearKpQuestion: () => void
+  /** 一次协商回合；关闭状态下不发包（服务端同样会拒） */
+  negotiateKp: (message: string) => Promise<void>
+  /** 采纳最近一条可采纳裁决，写进下一轮并公开到桌边频道 */
+  adoptKpRuling: () => Promise<void>
+  setKpNegotiateTopic: (topic: KpNegotiationTopic | '') => void
+  /** 开一轮新申诉：清对话与采纳结果，保留本轮已用配额 */
+  resetKpNegotiation: () => void
   map: MapData | null
   liveNarration: string
   /** 角色对话模式的流式剧情快照；与 liveNarration 同生命周期（reset / 新回合落库时清空） */
@@ -224,6 +258,18 @@ const initial = {
   kpQuestionAnswer: '',
   kpQuestionError: '',
   kpQuestionSupported: null,
+  kpNegotiateLog: [],
+  kpNegotiateTopic: '',
+  kpNegotiateTurn: 0,
+  kpNegotiateMaxTurns: DEFAULT_KP_MAX_TURNS,
+  kpNegotiateAppealsUsed: 0,
+  kpNegotiateMaxAppeals: DEFAULT_KP_MAX_APPEALS,
+  kpNegotiateMultiplayer: false,
+  kpNegotiateAdoptedRound: null,
+  kpNegotiateBusy: false,
+  kpNegotiateAdoptBusy: false,
+  kpNegotiateError: '',
+  kpNegotiateSupported: null,
   map: null,
   liveNarration: '',
   liveStory: null,
@@ -260,12 +306,29 @@ export const useGameStore = create<GameStore>((set, get) => {
       && (session === null || session === currentSessionToken()) && share === JSON.stringify(currentShare())
   }
 
+  /**
+   * 协商请求的失效判定：切局、换身份、重开局（tableTalkVersion 自增）后，
+   * 迟到的响应不能把对话/采纳结果写回。
+   */
+  function kpRequestGuard(gameKey: string, userId: string) {
+    const version = tableTalkVersion
+    const sameIdentity = captureIdentity()
+    return () => get().gameKey === gameKey && get().userId === userId
+      && tableTalkVersion === version && sameIdentity()
+  }
+
   function clearTableTalk() {
     tableTalkVersion += 1
     tableTalkRequestVersion += 1
     set({
       tableTalk: [], tableTalkSupported: null, tableTalkLoading: false, tableTalkError: '',
       kpQuestionBusy: false, kpQuestionAnswer: '', kpQuestionError: '', kpQuestionSupported: null,
+      // 协商记录同样是私密桌外内容：切局/换身份/重开局一律作废，迟到的响应靠代次丢弃
+      kpNegotiateLog: [], kpNegotiateTopic: '', kpNegotiateTurn: 0,
+      kpNegotiateMaxTurns: DEFAULT_KP_MAX_TURNS, kpNegotiateAppealsUsed: 0,
+      kpNegotiateMaxAppeals: DEFAULT_KP_MAX_APPEALS, kpNegotiateMultiplayer: false,
+      kpNegotiateAdoptedRound: null, kpNegotiateBusy: false, kpNegotiateAdoptBusy: false,
+      kpNegotiateError: '', kpNegotiateSupported: null,
       tableTalkRevision: tableTalkVersion,
     })
   }
@@ -559,6 +622,12 @@ export const useGameStore = create<GameStore>((set, get) => {
           : !(characters.players ?? []).some((player) => player.user_id === get().userId))
         if (runChanged || playerRemoved) clearTableTalk()
         if (playerRemoved) set({ tableTalkError: errorMessage(new ApiError('Player required', 403, 'PLAYER_NOT_IN_GAME')) })
+        // 申诉配额与「本轮已采纳」都按回合记账（服务端 round_appeal_count / target_round），
+        // 回合推进后必须跟着归零：否则上一轮用尽的配额会把新一轮的入口锁死，
+        // 而对话本身保留——已经谈好的裁决备忘在下一轮采纳仍然是合法的。
+        const roundAdvanced = typeof previousDetail?.round_number === 'number'
+          && typeof detail.round_number === 'number'
+          && detail.round_number !== previousDetail.round_number
         set({
           detail,
           players: characters.players ?? [],
@@ -576,6 +645,7 @@ export const useGameStore = create<GameStore>((set, get) => {
           loading: false,
           liveNarration: clearNarration ? '' : get().liveNarration,
           liveStory: clearNarration ? null : get().liveStory,
+          ...(roundAdvanced ? { kpNegotiateAppealsUsed: 0, kpNegotiateAdoptedRound: null } : {}),
         })
         // 远端重开也换 run_id；旧频道请求与新 run 不可混用，须重取当前记录。
         if (runChanged && !playerRemoved) await get().refreshTableTalk()
@@ -655,6 +725,96 @@ export const useGameStore = create<GameStore>((set, get) => {
         kpQuestionAnswer: '',
         kpQuestionError: get().kpQuestionSupported === false ? get().kpQuestionError : '',
       })
+    },
+
+    async negotiateKp(message) {
+      const state = get()
+      const { gameKey, userId } = state
+      const text = message.trim()
+      if (!text || state.kpNegotiateBusy || state.kpNegotiateAdoptBusy) return
+      if (state.kpNegotiateSupported === false) return
+      // 已关闭的协商再发包只会拿到 400，先在本地拦住
+      if (isNegotiationClosed(kpProgressOf(state))) return
+      if (!canAskKpQuestion(gameKey, userId, state.players, currentShare(), ownerAuthActive(gameKey))) {
+        set({ kpNegotiateError: errorMessage(new ApiError('Player required', 403, 'PLAYER_NOT_IN_GAME')) })
+        return
+      }
+      const isCurrentRequest = kpRequestGuard(gameKey, userId)
+      const history = state.kpNegotiateLog
+      set({ kpNegotiateBusy: true, kpNegotiateError: '' })
+      try {
+        const reply = await negotiateKp(gameKey, text, history, state.kpNegotiateTopic)
+        if (!isCurrentRequest()) return
+        set({
+          kpNegotiateLog: [
+            ...history,
+            { role: 'player', text },
+            {
+              role: 'gm',
+              text: reply.reply,
+              stance: reply.stance,
+              rulingMemo: reply.rulingMemo,
+              condition: reply.condition,
+            },
+          ],
+          kpNegotiateTurn: reply.turnNumber,
+          kpNegotiateMaxTurns: reply.maxTurns,
+          kpNegotiateAppealsUsed: reply.appealsUsed,
+          kpNegotiateMaxAppeals: reply.maxAppeals,
+          kpNegotiateMultiplayer: reply.isMultiplayer,
+          kpNegotiateSupported: true,
+        })
+        // 多人局的申诉服务端已公开写进桌边频道；只刷独立频道，不碰回合日志
+        if (reply.visibility === 'party') await get().refreshTableTalk()
+      } catch (error) {
+        if (!isCurrentRequest()) return
+        // 缺端点不是错误：隐藏协商入口，提问照常可用
+        if (isTableTalkUnsupported(error)) set({ kpNegotiateSupported: false, kpNegotiateError: '' })
+        else set({ kpNegotiateError: errorMessage(error) })
+      } finally {
+        if (isCurrentRequest()) set({ kpNegotiateBusy: false })
+      }
+    },
+
+    async adoptKpRuling() {
+      const state = get()
+      const { gameKey, userId } = state
+      if (state.kpNegotiateBusy || state.kpNegotiateAdoptBusy) return
+      if (state.kpNegotiateAdoptedRound !== null) return
+      const offer = latestAdoptableRuling(state.kpNegotiateLog)
+      const payload = offer ? adoptRulingPayload(state.kpNegotiateLog, offer) : null
+      if (!payload) return
+      if (!canAskKpQuestion(gameKey, userId, state.players, currentShare(), ownerAuthActive(gameKey))) {
+        set({ kpNegotiateError: errorMessage(new ApiError('Player required', 403, 'PLAYER_NOT_IN_GAME')) })
+        return
+      }
+      const isCurrentRequest = kpRequestGuard(gameKey, userId)
+      set({ kpNegotiateAdoptBusy: true, kpNegotiateError: '' })
+      try {
+        const adopted = await adoptKpNegotiationRuling(gameKey, payload)
+        if (!isCurrentRequest()) return
+        set({ kpNegotiateAdoptedRound: adopted.targetRound, kpNegotiateSupported: true })
+        // 采纳一定会写一条 party 桌边记录（服务端行为），刷新才能看到
+        await get().refreshTableTalk()
+      } catch (error) {
+        if (!isCurrentRequest()) return
+        if (isTableTalkUnsupported(error)) set({ kpNegotiateSupported: false, kpNegotiateError: '' })
+        else set({ kpNegotiateError: errorMessage(error) })
+      } finally {
+        if (isCurrentRequest()) set({ kpNegotiateAdoptBusy: false })
+      }
+    },
+
+    setKpNegotiateTopic(topic) {
+      if (get().kpNegotiateBusy) return
+      set({ kpNegotiateTopic: topic })
+    },
+
+    resetKpNegotiation() {
+      const state = get()
+      if (state.kpNegotiateBusy || state.kpNegotiateAdoptBusy) return
+      // 只清本次对话；已用配额、上限与多人标记服务端已经记账，保留下来继续显示
+      set({ kpNegotiateLog: [], kpNegotiateTurn: 0, kpNegotiateAdoptedRound: null, kpNegotiateError: '' })
     },
 
     async loadOlderLog() {
@@ -1108,6 +1268,32 @@ export function selectMySheet(state: GameStore) {
 /** 提问须有本局角色；GM 也不能凭管理权限冒用未认领的角色。 */
 export function selectCanAskKp(state: GameStore): boolean {
   return canAskKpQuestion(state.gameKey, state.userId, state.players, currentShare(), ownerAuthActive(state.gameKey))
+}
+
+function kpProgressOf(state: GameStore) {
+  return {
+    entries: state.kpNegotiateLog,
+    turnNumber: state.kpNegotiateTurn,
+    maxTurns: state.kpNegotiateMaxTurns,
+    appealsUsed: state.kpNegotiateAppealsUsed,
+    maxAppeals: state.kpNegotiateMaxAppeals,
+    adoptedRound: state.kpNegotiateAdoptedRound,
+  }
+}
+
+/** 协商与提问同一道闸门（须有本局角色）；服务端缺协商端点时整块入口隐藏。 */
+export function selectCanNegotiateKp(state: GameStore): boolean {
+  return state.kpNegotiateSupported !== false && selectCanAskKp(state)
+}
+
+/** 已关闭的协商只能采纳或关闭面板，不再收输入。 */
+export function selectKpNegotiationClosed(state: GameStore): boolean {
+  return isNegotiationClosed(kpProgressOf(state))
+}
+
+/** 最近一条可采纳裁决；没有时采纳按钮不存在（返回原条目引用，zustand 快照不会闪）。 */
+export function selectKpNegotiationOffer(state: GameStore): KpNegotiationEntry | null {
+  return latestAdoptableRuling(state.kpNegotiateLog)
 }
 
 /**

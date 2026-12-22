@@ -4,6 +4,7 @@ import { Pressable, ScrollView, View } from 'react-native'
 
 import { RemoteAvatar } from '@/components/patterns/remote-avatar'
 import { StatusBadge } from '@/components/patterns/status-badge'
+import { Badge } from '@/components/ui/badge'
 import { Button } from '@/components/ui/button'
 import { Progress } from '@/components/ui/progress'
 import { Separator } from '@/components/ui/separator'
@@ -12,14 +13,20 @@ import type { CharacterItem, CharacterSheet, Player, RuleAttribute, RuleMeta } f
 import { assetSource, avatarSource } from '@/api/assets'
 import { useT, type T } from '@/i18n/t'
 import {
+  characterAttunementLabel,
+  characterAttunementState,
   characterItemDetail,
   characterItemGroups,
   characterItemImageAssetId,
   characterItemName,
   characterItemQty,
+  characterItemRarity,
+  characterItemRarityLabel,
+  characterItemRequirement,
   type CharacterItemGroup,
   type CharacterItemLabels,
 } from '@/lib/character-items'
+import { cn } from '@/lib/utils'
 import {
   classFeatureList,
   classResourcePercent,
@@ -127,7 +134,34 @@ function itemLabels(t: T): CharacterItemLabels {
     noSlot: t('itemSlotNone'),
     damage: t('damage'),
     effect: t('effect'),
+    rarity: {
+      common: t('rarityCommon'),
+      uncommon: t('rarityUncommon'),
+      rare: t('rarityRare'),
+      very_rare: t('rarityVeryRare'),
+      legendary: t('rarityLegendary'),
+      artifact: t('rarityArtifact'),
+    },
+    attuned: t('attunementAttuned'),
+    pending: t('attunementPending'),
+    attunementRequired: t('attunementRequired'),
   }
+}
+
+/** 稀有度/同调徽章的颜色只取主题令牌（对齐 Web 的 rarity-* / attunement-* 配色语义） */
+const RARITY_TONE: Record<string, string> = {
+  common: 'text-muted-foreground',
+  uncommon: 'text-success',
+  rare: 'text-info',
+  very_rare: 'text-primary',
+  legendary: 'text-gold',
+  artifact: 'text-warning',
+}
+
+const ATTUNEMENT_TONE: Record<string, string> = {
+  attuned: 'text-success',
+  pending: 'text-warning',
+  required: 'text-muted-foreground',
 }
 
 /**
@@ -149,16 +183,18 @@ function ItemThumbnail({ gameKey, assetId, name }: { gameKey: string; assetId: s
   )
 }
 
-/** 物品条目行：名称×数量，点击展开类型/槽位/伤害/效果等详情（无详情的条目不可展开） */
+/** 物品条目行：名称×数量 + 稀有度/同调徽章，点击展开类型/槽位/伤害/效果与同调要求 */
 function ItemRow({
   item,
   group,
   gameKey,
+  sheet,
   labels,
 }: {
   item: CharacterItem
   group: CharacterItemGroup
   gameKey: string
+  sheet: CharacterSheet | null
   labels: CharacterItemLabels
 }) {
   const [expanded, setExpanded] = React.useState(false)
@@ -166,24 +202,46 @@ function ItemRow({
   const qty = characterItemQty(item)
   const assetId = characterItemImageAssetId(item)
   const detail = characterItemDetail(item, group, labels)
+  const rarity = characterItemRarity(item)
+  const rarityLabel = characterItemRarityLabel(item, labels)
+  const attunement = characterAttunementState(item, sheet)
+  const attunementLabel = characterAttunementLabel(attunement, labels)
+  const requirement = characterItemRequirement(item)
+  const expandable = Boolean(detail || requirement)
 
   return (
     <View className="gap-0.5">
       <Pressable
-        onPress={detail ? () => setExpanded(!expanded) : undefined}
+        onPress={expandable ? () => setExpanded(!expanded) : undefined}
         className="flex-row items-center gap-2 rounded-md py-0.5 active:opacity-60"
         accessibilityRole="button"
         accessibilityLabel={name}
       >
         {assetId ? <ItemThumbnail gameKey={gameKey} assetId={assetId} name={name} /> : null}
-        <Text className="flex-1 text-sm" numberOfLines={2}>
-          {name}
-          {qty ? ` ×${qty}` : ''}
-        </Text>
+        <View className="min-w-0 flex-1 flex-row flex-wrap items-center gap-1.5">
+          <Text className="text-sm" numberOfLines={2}>
+            {name}
+            {qty ? ` ×${qty}` : ''}
+          </Text>
+          {rarityLabel ? (
+            <Badge variant="outline" className="px-1.5 py-0">
+              <Text className={cn('text-[10px]', RARITY_TONE[rarity] ?? 'text-muted-foreground')} numberOfLines={1}>
+                {rarityLabel}
+              </Text>
+            </Badge>
+          ) : null}
+          {attunementLabel ? (
+            <Badge variant="outline" className="px-1.5 py-0">
+              <Text className={cn('text-[10px]', ATTUNEMENT_TONE[attunement] ?? 'text-muted-foreground')} numberOfLines={1}>
+                {attunementLabel}
+              </Text>
+            </Badge>
+          ) : null}
+        </View>
       </Pressable>
-      {expanded && detail ? (
+      {expanded ? (
         <Text variant="small" className="pl-12 text-muted-foreground">
-          {detail}
+          {[detail, requirement].filter(Boolean).join(' · ')}
         </Text>
       ) : null}
     </View>
@@ -429,6 +487,7 @@ export function CharacterPanel({
                 item={item}
                 group="equipment"
                 gameKey={gameKey}
+                sheet={sheet}
                 labels={labels}
               />
             ))}
@@ -445,6 +504,7 @@ export function CharacterPanel({
                 item={item}
                 group="inventory"
                 gameKey={gameKey}
+                sheet={sheet}
                 labels={labels}
               />
             ))}
@@ -461,6 +521,7 @@ export function CharacterPanel({
                 item={item}
                 group="key_items"
                 gameKey={gameKey}
+                sheet={sheet}
                 labels={labels}
               />
             ))}

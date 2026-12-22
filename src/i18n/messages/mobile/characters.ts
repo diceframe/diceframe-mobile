@@ -29,6 +29,8 @@ export const characters = {
     dfCharacterDeleteMessage: '将删除「{{name}}」，此操作无法撤销。',
     dfCharacterUnnamed: '未命名角色',
     dfCharacterNoRule: '未绑定规则',
+    // 等级徽章：Lv. 作为缩写保留（对齐上游 Web 卡面），不随语言改写
+    dfCharacterLevelSeal: 'Lv.{{level}}',
     dfCharacterCrossGameTitle: '跨对局角色卡',
     dfCharacterCrossGameDesc: '这里的角色来自服务器角色卡库，可在加入或替换角色时直接使用。',
     dfCharacterEmptyTitle: '角色卡库还是空的',
@@ -113,6 +115,8 @@ export const characters = {
     dfCharacterDeleteMessage: 'This will delete "{{name}}". This cannot be undone.',
     dfCharacterUnnamed: 'Unnamed character',
     dfCharacterNoRule: 'No rule system',
+    // Level seal: "Lv." stays an abbreviation (same as the Web card face)
+    dfCharacterLevelSeal: 'Lv.{{level}}',
     dfCharacterCrossGameTitle: 'Cross-game characters',
     dfCharacterCrossGameDesc: "These characters come from the server's shared card library and can be used directly when joining a game or switching characters.",
     dfCharacterEmptyTitle: 'The card library is still empty',
@@ -197,6 +201,8 @@ export const characters = {
     dfCharacterDeleteMessage: '「{{name}}」を削除します。この操作は取り消せません。',
     dfCharacterUnnamed: '名前のないキャラクター',
     dfCharacterNoRule: 'ルール未設定',
+    // レベルバッジ：「Lv.」は Web のカードと同じ略記のまま
+    dfCharacterLevelSeal: 'Lv.{{level}}',
     dfCharacterCrossGameTitle: '対局をまたぐキャラクターカード',
     dfCharacterCrossGameDesc: 'ここにあるキャラクターはサーバーのカードライブラリから取得され、対局への参加やキャラクター変更時にそのまま使えます。',
     dfCharacterEmptyTitle: 'キャラクターカードはまだありません',
@@ -280,6 +286,8 @@ export const characters = {
     dfCharacterDeleteMessage: '„{{name}}“ wird gelöscht. Dies kann nicht rückgängig gemacht werden.',
     dfCharacterUnnamed: 'Unbenannter Charakter',
     dfCharacterNoRule: 'Kein Regelsystem',
+    // Stufenabzeichen: „Lv.“ bleibt die Abkürzung der Web-Karte
+    dfCharacterLevelSeal: 'Lv.{{level}}',
     dfCharacterCrossGameTitle: 'Spielübergreifende Charaktere',
     dfCharacterCrossGameDesc: 'Diese Charaktere stammen aus der gemeinsamen Sammlung des Servers und können beim Beitritt zu einem Spiel oder beim Charakterwechsel direkt verwendet werden.',
     dfCharacterEmptyTitle: 'Noch keine Charakterbögen vorhanden',

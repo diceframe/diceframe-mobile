@@ -30,6 +30,8 @@ function TableTalkFeed({ exchanges, error, loading }: {
   loading: boolean
 }) {
   const t = useT()
+  // 全队桌边频道里的 GM 标签同样跟随规则集的 gm_title（裁决申诉的公开记录也走这里）
+  const gmTitle = useGameStore((state) => state.detail?.gm_title)?.trim() || 'GM'
   const [expanded, setExpanded] = React.useState(false)
   const [dismissedThrough, setDismissedThrough] = React.useState<string | null>(null)
   const latestId = exchanges.at(-1)?.id ?? null
@@ -57,7 +59,7 @@ function TableTalkFeed({ exchanges, error, loading }: {
             <Text selectable className="text-sm leading-5">{exchange.question}</Text>
           </View>
           <View className="gap-1">
-            <Text className="text-xs font-semibold text-primary">{t('tableTalkGm')}</Text>
+            <Text className="text-xs font-semibold text-primary">{t('tableTalkGm', { gm: gmTitle })}</Text>
             <Text selectable className="text-sm leading-6">{exchange.answer}</Text>
           </View>
         </View>
