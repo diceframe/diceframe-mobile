@@ -2,11 +2,16 @@ import { describe, expect, it } from 'vitest'
 
 import type { CharacterItem } from '@/api/types'
 import {
+  characterAttunementLabel,
+  characterAttunementState,
   characterItemDetail,
   characterItemImageAssetId,
   characterItemGroups,
   characterItemName,
   characterItemQty,
+  characterItemRarity,
+  characterItemRarityLabel,
+  characterItemRequirement,
   ITEM_NAME_FALLBACK,
   type CharacterItemLabels,
 } from './character-items'
@@ -22,6 +27,10 @@ const LABELS: CharacterItemLabels = {
   noSlot: '不占部位',
   damage: '伤害',
   effect: '效果',
+  rarity: { common: '普通', uncommon: '非普通', very_rare: '极珍稀' },
+  attuned: '已同调',
+  pending: '待同调',
+  attunementRequired: '需要同调',
 }
 
 describe('characterItemName / characterItemQty', () => {
@@ -73,5 +82,70 @@ describe('characterItemGroups', () => {
     expect(
       characterItemGroups({ equipment: [sword], inventory: 'bad' as never, keyItems: undefined }),
     ).toEqual({ equipment: [sword], inventory: [], keyItems: [] })
+  })
+})
+
+describe('characterItemRarity', () => {
+  it("'none' 与空白都不算稀有度，未知 code 原样展示", () => {
+    expect(characterItemRarity({ name: 'x' })).toBe('')
+    expect(characterItemRarity({ name: 'x', rarity: 'none' })).toBe('')
+    expect(characterItemRarity({ name: 'x', rarity: ' legendary ' })).toBe('legendary')
+    expect(characterItemRarity({ name: 'x', rarity: 3 as never })).toBe('')
+  })
+
+  it('已知 code 取母语标签，未知 code 回退 code（与上游 rarityLabel 同口径）', () => {
+    expect(characterItemRarityLabel({ name: 'x', rarity: 'very_rare' }, LABELS)).toBe('极珍稀')
+    expect(characterItemRarityLabel({ name: 'x', rarity: 'mythic' }, LABELS)).toBe('mythic')
+    expect(characterItemRarityLabel({ name: 'x' }, LABELS)).toBe('')
+  })
+})
+
+describe('characterAttunementState', () => {
+  const sheet = {
+    attunement: {
+      refs: ['item:staff_of_healing@inst-1'],
+      pending: ['item:ring_of_protection'],
+    },
+  }
+
+  it('实例 id 按基础 ref 比对：已同调的实例物品不能标成待同调', () => {
+    expect(
+      characterAttunementState({ name: '治疗法杖', item_ref: 'item:staff_of_healing@inst-1' }, sheet),
+    ).toBe('attuned')
+    expect(
+      characterAttunementState({ name: '治疗法杖', item_ref: 'item:staff_of_healing' }, sheet),
+    ).toBe('attuned')
+    expect(
+      characterAttunementState({ name: '防护戒指', item_ref: 'item:ring_of_protection@inst-2' }, sheet),
+    ).toBe('pending')
+  })
+
+  it('没有 ref 或 ref 不在记录里时，看物品自身的同调要求', () => {
+    expect(characterAttunementState({ name: '护盾', item_ref: 'item:shield' }, sheet)).toBe('')
+    expect(
+      characterAttunementState({ name: '护盾', item_ref: 'item:shield', requires_attunement: true }, sheet),
+    ).toBe('required')
+    expect(characterAttunementState({ name: '护盾', requires_attunement: true }, null)).toBe('required')
+    // `requires_attunement` 只在严格为 true 时才展示：脏数据里的字符串不当真
+    expect(
+      characterAttunementState({ name: '护盾', requires_attunement: 'yes' as never }, null),
+    ).toBe('')
+  })
+
+  it('标签只跟状态，空状态不出文案', () => {
+    expect(characterAttunementLabel('attuned', LABELS)).toBe('已同调')
+    expect(characterAttunementLabel('pending', LABELS)).toBe('待同调')
+    expect(characterAttunementLabel('required', LABELS)).toBe('需要同调')
+    expect(characterAttunementLabel('', LABELS)).toBe('')
+  })
+})
+
+describe('characterItemRequirement', () => {
+  it('同调要求原文去空白；非字符串视为没有', () => {
+    expect(characterItemRequirement({ name: 'x', attunement_requirement_text: ' 由牧师同调 ' })).toBe(
+      '由牧师同调',
+    )
+    expect(characterItemRequirement({ name: 'x' })).toBe('')
+    expect(characterItemRequirement({ name: 'x', attunement_requirement_text: 1 as never })).toBe('')
   })
 })

@@ -26,6 +26,7 @@ import { useCharacters } from '@/hooks/useCharacters'
 import { cachedCharacterSchema, cachedRuleLibrary, useLocalCards, type LocalCardView } from '@/hooks/useLocalCards'
 import { useT } from '@/i18n/t'
 import type { CharacterCardPatch } from '@/lib/character-card'
+import { characterCardPreview } from '@/lib/character-preview'
 import type { EditorSnapshot } from '@/lib/local-library/card-edit'
 import { confirmDestructive } from '@/lib/confirm'
 import { tabBarContentInset, useTabBarOverlap } from '@/lib/tab-bar-overlap'
@@ -36,7 +37,10 @@ function cardId(card: CharacterCard): string {
   return String(card.card_id || card.id || '')
 }
 
-/** 列表卡片：头像 + 名字 + 规则徽章 + 出身职业 + 背景摘要，右侧操作按钮 */
+/**
+ * 列表卡片：头像 + 名字 + 等级徽章 + 规则徽章 + 身份副标题 + 高亮数值 + 简介。
+ * 等级/副标题/高亮/简介都取服务端 `card_preview`（旧服务器退回卡面字段）。
+ */
 function CardRow({
   card,
   badges,
@@ -47,23 +51,40 @@ function CardRow({
   actions: React.ReactNode
 }) {
   const t = useT()
+  const preview = characterCardPreview(card)
   return (
     <Card className="gap-3 py-4">
       <CardContent className="flex-row items-center gap-3 px-4">
         <RemoteAvatar source={libraryAvatarSource(card.portrait)} name={String(card.character_name || '?')} className="h-11 w-11 rounded-full border border-border bg-muted" />
         <View className="min-w-0 flex-1 gap-0.5">
-          <Text className="font-semibold" numberOfLines={1}>{card.character_name || t('dfCharacterUnnamed')}</Text>
+          <View className="flex-row flex-wrap items-center gap-1.5">
+            <Text className="shrink font-semibold" numberOfLines={1}>{card.character_name || t('dfCharacterUnnamed')}</Text>
+            {preview.level ? (
+              <Badge variant="outline" className="px-1.5 py-0">
+                <Text className="text-[10px] tabular-nums" numberOfLines={1}>{t('dfCharacterLevelSeal', { level: preview.level })}</Text>
+              </Badge>
+            ) : null}
+          </View>
           {/* RN 里 Text 默认 flexShrink:0，不放 wrap/shrink 会在徽章过长时溢出到右侧按钮列下方 */}
           <View className="flex-row flex-wrap items-center gap-x-1.5 gap-y-1">
             <Badge variant="outline" className="max-w-full px-1.5 py-0"><Text className="shrink text-[10px]" numberOfLines={1}>{String(card.rule_name || card.rule_id || t('dfCharacterNoRule'))}</Text></Badge>
             {badges}
-            {[card.race, card.class].filter(Boolean).length ? (
-              <Text variant="small" className="shrink text-muted-foreground" numberOfLines={1}>
-                {[card.race, card.class].filter(Boolean).join(' · ')}
-              </Text>
+            {preview.subtitle ? (
+              <Text variant="small" className="shrink text-muted-foreground" numberOfLines={1}>{preview.subtitle}</Text>
             ) : null}
           </View>
-          {card.background ? <Text variant="small" numberOfLines={2}>{String(card.background)}</Text> : null}
+          {preview.highlights.length > 0 ? (
+            <View className="flex-row flex-wrap items-center gap-x-1 gap-y-1">
+              {preview.highlights.map((highlight, index) => (
+                <Badge key={`${highlight.key}-${index}`} variant="secondary" className="px-1.5 py-0">
+                  <Text className="text-[10px]" numberOfLines={1}>
+                    <Text className="text-[10px] text-muted-foreground">{highlight.key}</Text> {highlight.value}
+                  </Text>
+                </Badge>
+              ))}
+            </View>
+          ) : null}
+          {preview.tagline ? <Text variant="small" numberOfLines={2}>{preview.tagline}</Text> : null}
         </View>
         <View className="gap-1">{actions}</View>
       </CardContent>

@@ -110,10 +110,12 @@ Expo Web 页面与后端不同源，浏览器会按 CORS 拦截 API/SSE 请求�
 - **本机存储**：上述凭证与服务器密码本保存在 AsyncStorage（应用私有目录，非加密）；
   `app.json` 已设 `android.allowBackup: false`，不随云备份 / adb backup 带离设备。
   迁到 expo-secure-store 留作后续（见 PR #1 讨论）。
-- **类型契约**：`src/api/types.ts` 是主仓库 `frontend-v2/src/api/types.ts` 的 v1 子集副本，
-  后端字段变更时两处同步
-- v1 不含：创建向导、AI 服务商设置、世界书/记忆/规则编辑、角色卡库、P2P 直连、
-  插件市场、swipes、地图节点图——这些继续用 Web 端
+- **类型契约**：`src/api/types.ts` 是主仓库 `frontend-v2/src/api/types.ts` 的全量镜像 + 文末移动端扩展段。
+  同步方式为整文件重拷后还原文末扩展段（移动端新增契约一律写进扩展段，与上游同名接口做
+  declaration merging）；镜像段不手改，上游字段变更时重跑同一套同步流程。
+- 不在移动端：AI 服务商设置（部署侧管理员功能）、P2P 直连；其余（创建向导、角色卡库、
+  世界书/记忆/规则编辑、插件市场、swipes、地图节点图）已落地，见
+  [docs/mobile-feature-gaps.md](docs/mobile-feature-gaps.md) 的待补能力表。
 
 ## 常用命令
 

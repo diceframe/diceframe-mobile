@@ -118,7 +118,8 @@ src/
 - GitHub CLI 未登录时可复用 Git Credential Manager 的 GitHub 凭据，仅在子进程环境注入 `GH_TOKEN`，不得打印或写入文件；不要因此停止已获授权的发布。
 - 发布说明写入 GitHub Release 正文；发布成功后删除临时发布说明 md，不在仓库长期保留。
 - 移动端调用的 `/adventures`、`/worlds/clone-from-template`、`/worlds/{id}/gm-style`
-  是预设端点（服务端尚未实现），调用处已做优雅降级，服务端上线后自动生效。
+  上游早已实现（`routes/adventures.py`、`routes/worlds.py`），此前「服务端尚未实现」的注释已失效；
+  调用处保留 404/405 优雅降级，作为能力存在性判断（缺端点 → 隐藏或退化），不作版本门。
 - Android 已开 `usesCleartextTraffic`（局域网明文 HTTP 是核心场景）；iOS ATS 例外留待出包处理。
 - 扫码用 `expo-camera`（含原生代码）：改 `app.json` 的权限与 config plugin，不改 `android/`；
   新增原生依赖后必须 `npx expo prebuild -p android --clean --no-install` 重新生成再出包，

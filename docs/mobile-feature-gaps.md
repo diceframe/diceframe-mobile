@@ -1,6 +1,15 @@
 # 移动端功能差异清单
 
-本轮对齐上游正式版 [`v3.4.0`](https://github.com/diceframe/diceframe/releases/tag/v3.4.0)（`7ee5c2fb`），契约与文案镜像另同步至 main `1ff60f2d`；此前的功能审计基线为 `a2e7e2f6` 与 `d843f7a4`（v3.3.3）。对齐到 v3.4.0 不等于把最低服务器版本抬到 3.4.0，底线取 3.3.3，理由见下面的发版段。翻译 key 是否引用只能作为查找线索，不代表功能覆盖率。
+契约与文案镜像本轮同步至上游 main [`b877895f`](https://github.com/diceframe/diceframe/commit/b877895fc7fe3e859b230698474eb4e608661c1e)（v4.1.0 发布之后）；功能审计基线仍是 [`v3.4.0`](https://github.com/diceframe/diceframe/releases/tag/v3.4.0)（`7ee5c2fb`）与 v3.3.3（`a2e7e2f6` / `d843f7a4`）。对齐到 v4.1.0 不等于把最低服务器版本抬上去，底线取 3.3.3，理由见下面的发版段。翻译 key 是否引用只能作为查找线索，不代表功能覆盖率。
+
+## 本轮跟进（上游 main b877895f，825 个提交）
+
+- 契约镜像：`types.ts` 整文件重拷 + 还原扩展段（镜像段 +566 行，新增字段全部可选）。上游这批以 D&D 2024 专业战斗（地形、墙体、范围瞄准、同调/实例物品、命中触发窗、施法预览）、旅途（`TravelOptions` / `TravelDestination` 预估）、开放场景卡（`RulesetGameplayScene`）、KP 裁决协商（`/kp-negotiate`）与插件主题 v3 为主；移动端可视化范围外的部分只同步类型，不建界面。镜像段删除/收窄 7 行（`RulesetCombatSpell.trigger_target_id` 撤销、`RulesetCapabilityPayload.kind` 加 `item`/`weapon`、`options` 联合类型变宽），移动端未读这些成员，typecheck 无行为变化。
+- 文案镜像：重拷至同一提交（zh/en 各 +212 key，镜像总 3764 key）。ja/de 上游漏译数从 633 升到 711——上游这批新增 212 个 key 里日德只跟了约 134 个，同步脚本按约定以英文值补齐（运行时本就回退英文），不能为上游漏译放宽四语 key 一致用例。
+- 角色面板物品行接上稀有度与同调状态（上游 `CharacterPanel.vue` 的 `itemRarity` / `attunementState`）：稀有度取镜像 `rarity*`，同调取卡面 `attunement.refs` / `pending`。同调记录写的是实例 id（`item:staff_of_healing@inst-1`），物品行只有基础 ref，因此按 `@` 前的基础部分比对——按整串比会把已同调的实例物品标成「待同调」。同调要求原文（`attunement_requirement_text`）在 Web 是悬停提示，移动端没有悬停，进展开详情。
+- 角色名册接上 `card_preview`（上游 `project_card_preview`）：等级徽章、身份副标题、属性/AC 高亮与一句话简介都由服务端算好，移动端只做脏数据兜底；旧服务器与本机卡没有投影时退回卡面 `level` / 出身职业 / 背景。等级同上游 `MAX_DISPLAY_LEVEL` 口径，只认 1–100 的整数。
+- 未跟进（按范围或成本）：旅途与场景卡（需要地图界面与 GM 侧操作）、KP 裁决协商（`/kp-negotiate` 多轮申诉 + 采纳裁决，是新一轮交互而非镜像）、角色扮演档案编辑（`roleplay_profile` 编辑器）、场外行动坞与物品施法（`field_actions` / `RulesetActivatableItem.spells`）、战役规则选项（`rules_options`）、插件主题 v3（完整样式表/布局/文案覆盖）、本机 TTS 运行时安装、荣誉墙自助领取活动、地图分带与路线分组、角色卡资料册提案对比、V3 应用（`frontend-v3`）本身；镜像源仍取 `frontend-v2`，与 AGENTS 一致。
+- 契约层已就位、可直接接的下一批：`GameSummary.party_preview` / `last_recap`（服务端已投影，V3 首页在用）、`roleplay_profile` 的编辑与展示。
 
 ## 本轮对齐（上游 v3.4.0 及 main 65e8a027）
 
@@ -23,7 +32,7 @@
 
 - **最低服务器版本 2.6.1 → 3.3.3**（`src/lib/version-compat.ts`）：本端硬依赖的契约——席位控制、货币 V2、结团流程（`run_lifecycle`）、待报价（`pending_purchase_quotes`）、扫码登录配对端点与房间密码加固（上游 92f91d6e）——已逐条核对均在 v3.3.3 内（`git grep` + `merge-base --is-ancestor`），低于它的服务器在连接入口阻断。README、AGENTS 与本文件同步。
 - **不抬到 3.4.0（试过，又改回来）**：3.4.0 唯一的新增硬字段是 ADR-0015 的 `verdict_code`，但它不是硬依赖——v3.3.3 的 API 透传引擎原始等级标签（`game_queries.py` 直传 `result.get("verdict")`），本端按与上游 `src/compat/verdict_labels.py` 同表的精确标签回推，中/英/日/德全覆盖，等级细分不丢。而就算抬到 3.4.0 也删不掉这张表（旧存档与只回显标签的自定义运行时在 3.4.0 服务端上仍不带 code，上游自己也是“没有生产者写裸标签前不删”），纯粹把一批能正常玩的服务器挡在门外。
-- **其余「旧服务端」注释点不按版本删**：它们属能力存在性降级（404 / 缺字段 → 隐藏或退化），如内容同步 `/list`、check-modes 端点、quick-actions 缺字段、冒险 v2 投影；其中 `/adventures`、`/worlds/clone-from-template`、`/worlds/{id}/gm-style` 是服务端本就未实现的预设端点（AGENTS.md 已记），更不能按版本删除。
+- **其余「旧服务端」注释点不按版本删**：它们属能力存在性降级（404 / 缺字段 → 隐藏或退化），如内容同步 `/list`、check-modes 端点、quick-actions 缺字段、冒险 v2 投影。`/adventures`、`/worlds/clone-from-template`、`/worlds/{id}/gm-style` 这三个端点上游早已实现（本轮核对：`routes/adventures.py` 自 `cdbc9e585`、clone-from-template 自 `d8113a8ba`），此前的「预设端点」注释已改正；降级分支保留为能力判断，不按版本删。
 
 ## 上轮补齐（上游 v3.3.3）
 
