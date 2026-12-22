@@ -7,6 +7,7 @@ import { FlashList } from '@shopify/flash-list'
 import { Check, ChevronDown, ChevronRight, ListChecks, LogIn, Plus, ScrollText, Trash2, X } from 'lucide-react-native'
 
 import { PageHeader } from '@/components/page-header'
+import { RemoteAvatar } from '@/components/patterns/remote-avatar'
 import { SceneCover } from '@/components/patterns/scene-cover'
 import { StatusBadge } from '@/components/patterns/status-badge'
 import { UpdateBell } from '@/components/patterns/update-bell'
@@ -19,17 +20,25 @@ import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Text } from '@/components/ui/text'
 import { errorMessage } from '@/api/client'
 import { batchDeleteGames, fetchGames } from '@/api/games'
-import { gameSceneCoverSource } from '@/api/assets'
+import { avatarSource, gameSceneCoverSource } from '@/api/assets'
 import type { GameSummary } from '@/api/types'
 import { gameStateLabel, gameStateTone } from '@/lib/game-state'
 import { featuredGame, sortGames, type GameSortMode } from '@/lib/game-sort'
 import { withAlpha } from '@/lib/glass'
 import { appLayoutForWidth } from '@/lib/layout'
+import { overviewPartySummary, overviewRecapLine } from '@/lib/overview-preview'
 import { confirmDestructive } from '@/lib/confirm'
 import { useThemeToken } from '@/lib/theme'
 import { useT } from '@/i18n/t'
 import { useAppUpdates } from '@/hooks/useAppUpdates'
 import { useTabBarOverlap } from '@/lib/tab-bar-overlap'
+import { cn } from '@/lib/utils'
+
+/** 头像组尺寸：网格卡在玻璃面板里放小号，顶部大卡比现有最小头像（h-9）不再大 */
+const AVATAR_STACK_SIZE = {
+  compact: { avatar: 'h-7 w-7', badge: 'text-[10px]', overlap: '-ml-2' },
+  featured: { avatar: 'h-9 w-9', badge: 'text-xs', overlap: '-ml-2.5' },
+} as const
 
 const styles = StyleSheet.create({
   infoPanel: {
@@ -43,12 +52,76 @@ const styles = StyleSheet.create({
 })
 
 /**
+ * 叠放头像组（Web 首页 party strip 的移动端版）：服务端投影最多给 4 个队友，
+ * 多出来的折成「+N」。
+ *
+ * 整组只作一个无障碍节点朗读名字列表：逐个头像朗读会变成一串互不相关的名字，
+ * 头像和「+N」本身是纯装饰，不再单独朗读。
+ */
+function PartyAvatarStack({
+  game,
+  compact = false,
+  className,
+}: {
+  game: GameSummary
+  compact?: boolean
+  className?: string
+}) {
+  const t = useT()
+  const { members, overflow } = overviewPartySummary(game.party_preview)
+  // 旧服务器不带 party_preview：整组不渲染，不占位也不留空行
+  if (members.length === 0) return null
+  const size = compact ? AVATAR_STACK_SIZE.compact : AVATAR_STACK_SIZE.featured
+  const names = members.map((member) => member.name).join(' · ')
+  return (
+    <View
+      accessible
+      accessibilityRole="image"
+      accessibilityLabel={
+        overflow > 0
+          ? t('dfOverviewPartyA11yMore', { names, more: overflow })
+          : t('dfOverviewPartyA11y', { names })
+      }
+      className={cn('flex-row items-center', className)}
+    >
+      {members.map((member, index) => (
+        <RemoteAvatar
+          key={`${member.key}#${index}`}
+          source={avatarSource(game.game_key, member.portrait)}
+          name={member.name}
+          className={cn(
+            size.avatar,
+            'rounded-full border border-border bg-muted',
+            index > 0 && size.overlap,
+          )}
+        />
+      ))}
+      {overflow > 0 ? (
+        <View
+          className={cn(
+            size.avatar,
+            size.overlap,
+            'items-center justify-center rounded-full border border-border bg-muted',
+          )}
+        >
+          <Text className={cn(size.badge, 'font-semibold text-muted-foreground')}>
+            {t('dfOverviewPartyMore', { more: overflow })}
+          </Text>
+        </View>
+      ) : null}
+    </View>
+  )
+}
+
+/**
  * 首页顶部的「最近 / 进行中的冒险」（对齐 Web OverviewView 的 overview-featured）：
- * 场景大图 + 标题、当前场景、轮次 / 玩家 / 状态，和一个直接进入的主按钮。
+ * 场景大图 + 标题、最近回顾（没有时退回当前场景）、队伍头像、轮次 / 玩家 / 状态，
+ * 和一个直接进入的主按钮。
  */
 function FeaturedGameCard({ game, coverBase, onOpen }: { game: GameSummary; coverBase: string; onOpen: () => void }) {
   const t = useT()
   const name = game.world_name || game.game_key
+  const recap = overviewRecapLine(game)
   return (
     <Card className="mb-4 gap-0 overflow-hidden p-0">
       <SceneCover
@@ -68,9 +141,24 @@ function FeaturedGameCard({ game, coverBase, onOpen }: { game: GameSummary; cove
         <Text className="font-display text-2xl font-semibold text-foreground" numberOfLines={2}>
           {name}
         </Text>
-        <Text variant="small" numberOfLines={1}>
-          {game.scene || t('notStarted')}
-        </Text>
+        {recap ? (
+          <Text
+            variant="small"
+            numberOfLines={2}
+            className="leading-snug"
+            // 只有真读到服务端回顾时才加「最近回顾：」前缀；退回场景时保持原来的朗读内容
+            accessibilityLabel={
+              recap.source === 'recap' ? t('dfOverviewRecapA11y', { text: recap.text }) : undefined
+            }
+          >
+            {recap.text}
+          </Text>
+        ) : (
+          <Text variant="small" numberOfLines={1}>
+            {t('notStarted')}
+          </Text>
+        )}
+        <PartyAvatarStack game={game} className="mt-1" />
         <View className="mt-1 flex-row flex-wrap items-center gap-x-3 gap-y-1">
           <Text variant="small">
             {t('roundPrefix')}{game.round_number ?? 0}{t('roundSuffix')}
@@ -240,6 +328,9 @@ function OverviewContent({
                       {item.last_activity?.slice(0, 10) ?? ''}
                     </Text>
                   </CardContent>
+                  {/* 头像组单独一行：它和人数是同一信息家族，但塞进上面那行会在手机上
+                      把日期挤到第二行；小卡片只放头像，不放回顾长文（3 列会把文本压扁） */}
+                  <PartyAvatarStack game={item} compact className="px-6" />
                 </GlassView>
               </View>
             </Card>
